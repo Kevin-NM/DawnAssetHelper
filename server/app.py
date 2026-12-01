@@ -36,6 +36,17 @@ from src.services.logger_service import logger
 from src.utils.json_utils import load_json, save_json
 from src.services.library_service import (static_thumbnail, trash_hero, library_root_for,
     migrate_library, clean_generated, clean_intermediates, validate_tree, _contained)
+from src.services.resource_browser import (
+    list_bundle_files,
+    preview_bundle,
+    is_preview_cached,
+    is_preview_running,
+    is_cache_key_busy,
+    resolve_preview_image,
+    stage_preview_spine_items,
+    get_preview_temp_status,
+    delete_preview_temp,
+)
 
 app = FastAPI(title="DawnAssetHelper")
 
@@ -546,6 +557,8 @@ async def api_run(req: RunRequest):
     global active_worker
     if active_worker and active_worker.isRunning():
         raise HTTPException(409, "A job is already running")
+    if is_preview_running():
+        raise HTTPException(409, "A preview extraction is currently running")
 
     config = get_config()
 
@@ -749,6 +762,8 @@ async def api_clean_temp():
 async def api_clean_generated():
     if worker_status["running"] or (active_worker and active_worker.isRunning()):
         raise HTTPException(409, "Cannot clean output while a job is running")
+    if is_preview_running():
+        raise HTTPException(409, "Cannot clean output while a preview extraction is running")
     config = get_config()
     try:
         return clean_generated(Path(config.output_root), library_root_for(config))
@@ -939,6 +954,8 @@ async def api_activity_extract(activity_id: str, req: ActivityExtractRequest):
     global active_worker
     if active_worker and active_worker.isRunning():
         raise HTTPException(409, "A job is already running")
+    if is_preview_running():
+        raise HTTPException(409, "A preview extraction is currently running")
 
     from src.services.activity_scanner import detect_activities, find_hero_ab_files
     from src.services.hero_scanner import HeroScanner, parse_hero_number, classify_hero_type
@@ -1124,6 +1141,195 @@ async def api_extract_file(req: ExtractFileRequest):
         "image_count": img_count,
         "text_count": txt_count,
     }
+
+
+# ============================================================
+# Resource Browser Routes
+# ============================================================
+
+class BrowserPreviewRequest(BaseModel):
+    filename: str
+    force: bool = False
+
+
+class BrowserExportGifRequest(BaseModel):
+    cache_key: str
+    item_ids: list[str] | None = None
+    custom_ids: dict[str, str] | None = None
+
+
+@app.get("/api/resource-browser/files")
+async def api_browser_files(
+    q: str = "",
+    category: str = "all",
+    sort: str = "name",
+    order: str = "asc",
+    page: int = 1,
+    page_size: int = 100,
+):
+    config = get_config()
+    folder = config.asset_bundle_folder
+    if not folder or not Path(folder).is_dir():
+        raise HTTPException(400, "asset_bundle_folder not set or does not exist")
+    try:
+        return await asyncio.to_thread(
+            list_bundle_files,
+            folder,
+            config.output_root,
+            query=q,
+            category=category,
+            sort_by=sort,
+            sort_order=order,
+            page=page,
+            page_size=page_size,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/resource-browser/preview")
+async def api_browser_preview(req: BrowserPreviewRequest):
+    config = get_config()
+    folder = config.asset_bundle_folder
+    if not folder or not Path(folder).is_dir():
+        raise HTTPException(400, "asset_bundle_folder not set or does not exist")
+
+    try:
+        cached = (not req.force) and is_preview_cached(folder, req.filename, config.output_root)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+    if not cached and (worker_status["running"] or (active_worker and active_worker.isRunning())):
+        raise HTTPException(409, "A job is already running; cached previews are still available")
+
+    try:
+        return await asyncio.to_thread(
+            preview_bundle,
+            folder,
+            req.filename,
+            config,
+            config.output_root,
+            force=req.force,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(500, str(exc)) from exc
+
+
+@app.get("/api/resource-browser/preview-image")
+def api_browser_preview_image(key: str, path: str):
+    config = get_config()
+    try:
+        image_path = resolve_preview_image(config.output_root, key, path)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return FileResponse(image_path, headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.post("/api/resource-browser/export-gif")
+async def api_browser_export_gif(req: BrowserExportGifRequest):
+    global active_worker, _log_connected
+    if worker_status["running"] or (active_worker and active_worker.isRunning()):
+        raise HTTPException(409, "A job is already running")
+    if is_preview_running():
+        raise HTTPException(409, "A preview extraction is currently running")
+
+    config = get_config()
+    try:
+        run_id, heroes, staged = stage_preview_spine_items(
+            req.cache_key,
+            req.item_ids,
+            config,
+            config.output_root,
+            custom_ids=req.custom_ids,
+        )
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except FileExistsError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    active_worker = OrchestratorWorker(config, heroes, "gif_only", run_id=run_id)
+    worker_status["running"] = True
+    worker_status["mode"] = "browser_gif"
+    worker_status["hero_count"] = len(heroes)
+    worker_status["finished"] = False
+
+    if not _log_connected:
+        logger.log_signal.connect(_on_log)
+        _log_connected = True
+
+    def on_finished(summary):
+        global active_worker
+        worker_status["running"] = False
+        worker_status["finished"] = True
+        log_queue.put("--- 資源瀏覽 GIF 任務完成 ---")
+        active_worker = None
+
+    active_worker.finished.connect(on_finished)
+    active_worker.start()
+
+    hero_ids = [h.hero_id for h in heroes]
+    log_queue.put(f"已啟動資源瀏覽 GIF 匯出（{len(hero_ids)} 項）：{', '.join(hero_ids)}")
+    return {
+        "status": "started",
+        "mode": "browser_gif",
+        "run_id": run_id,
+        "hero_count": len(hero_ids),
+        "hero_ids": hero_ids,
+        "staged": staged,
+    }
+
+
+@app.get("/api/resource-browser/temp-status")
+async def api_browser_temp_status():
+    config = get_config()
+    return await asyncio.to_thread(get_preview_temp_status, config.output_root)
+
+
+@app.delete("/api/resource-browser/temp")
+async def api_delete_all_browser_temp():
+    if worker_status["running"] or (active_worker and active_worker.isRunning()):
+        raise HTTPException(409, "Cannot clean preview temp while a job is running")
+    if is_preview_running():
+        raise HTTPException(409, "Cannot clean preview temp while a preview extraction is running")
+    config = get_config()
+    try:
+        return delete_preview_temp(config.output_root)
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(409, "Some preview temp files are in use and could not be deleted") from exc
+
+
+@app.delete("/api/resource-browser/temp/{cache_key}")
+async def api_delete_single_browser_temp(cache_key: str):
+    if is_cache_key_busy(cache_key):
+        raise HTTPException(409, "Preview extraction is currently running for this bundle")
+    config = get_config()
+    try:
+        return delete_preview_temp(config.output_root, cache_key)
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(409, "Preview temp files are in use and could not be deleted") from exc
+
 
 if __name__ == "__main__":
     import uvicorn

@@ -357,17 +357,21 @@ class SpineService:
             images_dir.mkdir(parents=True, exist_ok=True)
             
             skel_file = matched_dir / f"{hero_id}.skel"
+            if not skel_file.exists():
+                json_skel = matched_dir / f"{hero_id}.json"
+                if json_skel.exists():
+                    skel_file = json_skel
             atlas_file = matched_dir / f"{hero_id}.atlas"
             if not skel_file.exists():
                 return 0, 0, [f"Skeleton file not found: {skel_file}"]
             if not atlas_file.exists():
                 return 0, 0, [f"Atlas file not found: {atlas_file}"]
             
-            shutil.copy2(skel_file, render_workspace_dir / f"{hero_id}.skel")
+            shutil.copy2(skel_file, render_workspace_dir / skel_file.name)
             shutil.copy2(atlas_file, render_workspace_dir / f"{hero_id}.atlas")
             
             logger.info(f"[RenderWorkspace] Preparing workspace for {hero_id}")
-            logger.info(f"[RenderWorkspace] copied skel: matched/{hero_id}.skel -> render_workspace/{hero_id}.skel")
+            logger.info(f"[RenderWorkspace] copied skel: matched/{skel_file.name} -> render_workspace/{skel_file.name}")
             logger.info(f"[RenderWorkspace] copied atlas: matched/{hero_id}.atlas -> render_workspace/{hero_id}.atlas")
             
             atlas_data = parse_spine_atlas(atlas_file)

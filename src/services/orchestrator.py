@@ -22,11 +22,12 @@ class OrchestratorWorker(QThread):
     step_updated = Signal(str)
     finished = Signal(dict)
     
-    def __init__(self, config: AppConfig, heroes: list[HeroBundleGroup] = None, mode: str = "extract_only"):
+    def __init__(self, config: AppConfig, heroes: list[HeroBundleGroup] = None, mode: str = "extract_only", run_id: str | None = None):
         super().__init__()
         self.config = config
         self.heroes = heroes or []
         self.mode = mode
+        self.run_id = run_id
         self.is_cancelled = False
         self.asset_studio = None
         self.spine_service = None
@@ -76,7 +77,7 @@ class OrchestratorWorker(QThread):
         return None
 
     def _do_work(self):
-        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = self.run_id or datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         output_root = Path(self.config.output_root)
         if self.config.assetstudio_use_absolute_output_path:
             output_root = output_root.resolve()

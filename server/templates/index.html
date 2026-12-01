@@ -704,6 +704,12 @@
         <span data-i18n="tab.activities">活動</span>
       </span>
     </div>
+    <div class="tab" data-tab="browser" onclick="switchTab('browser')">
+      <span class="flex items-center gap-1.5">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <span data-i18n="tab.browser">資源瀏覽</span>
+      </span>
+    </div>
     <div class="tab" data-tab="diff" onclick="switchTab('diff')">
       <span class="flex items-center gap-1.5">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="2" x2="12" y2="22"/><polyline points="17 7 12 2 7 7"/><polyline points="7 17 12 22 17 17"/></svg>
@@ -851,6 +857,67 @@
 
         <div id="activities-content" class="space-y-6">
           <div class="text-[#636366] text-sm text-center py-12" data-i18n="activities.scan_hint">點擊「掃描活動」載入活動列表</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Resource Browser Tab -->
+    <div id="tab-browser" class="tab-content hidden h-full flex flex-col">
+      <!-- Top Bar -->
+      <div class="px-6 py-3 border-b border-border flex items-center justify-between flex-wrap gap-3 flex-shrink-0">
+        <div class="min-w-0">
+          <h2 class="text-base font-semibold" data-i18n="browser.title">資源瀏覽</h2>
+          <p id="browser-folder-path" class="text-[11px] text-[#636366] mono truncate mt-0.5" data-i18n="browser.desc">瀏覽設定的遊戲資源目錄，點擊預覽並轉換 Spine GIF</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="browser-temp-pill" class="text-xs px-2.5 py-1 rounded-md mono" style="background:var(--bg-raised);color:var(--text-dim)">預覽暫存：0</span>
+          <button class="btn btn-danger text-xs" onclick="deleteBrowserTemp(null)" id="btn-browser-clean-temp" data-i18n="browser.clean_temp">清理預覽暫存</button>
+          <button class="btn btn-secondary text-xs" onclick="loadBrowserFiles();loadBrowserTempStatus()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <span data-i18n="library.refresh">重新整理</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Split Body -->
+      <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+        <!-- Left: Search, Filter & File List -->
+        <div class="lg:w-[420px] xl:w-[460px] border-r border-border flex flex-col flex-shrink-0 min-h-0">
+          <div class="p-3 border-b border-border space-y-2.5">
+            <div class="flex gap-2">
+              <input id="browser-search" type="text" class="input text-xs py-1.5" placeholder="搜尋檔名（例如 halloween、nora、hero1004）" data-i18n="browser.search_placeholder" oninput="onBrowserSearchInput()">
+              <select id="browser-sort" class="input text-xs py-1.5" style="width:128px" onchange="setBrowserSort(this.value)">
+                <option value="name:asc">名稱 A→Z</option>
+                <option value="name:desc">名稱 Z→A</option>
+                <option value="size:desc">大小 大→小</option>
+                <option value="modified:desc">修改 新→舊</option>
+              </select>
+            </div>
+            <div class="flex flex-wrap gap-1" id="browser-category-chips">
+              <button class="btn btn-primary text-[11px] px-2 py-1" data-cat="all" onclick="setBrowserCategory('all')"><span data-i18n="browser.cat.all">全部</span> <span class="opacity-75 mono" id="browser-count-all">0</span></button>
+              <button class="btn btn-ghost text-[11px] px-2 py-1" data-cat="spine" onclick="setBrowserCategory('spine')"><span data-i18n="browser.cat.spine">含 Spine</span> <span class="opacity-75 mono" id="browser-count-spine">0</span></button>
+              <button class="btn btn-ghost text-[11px] px-2 py-1" data-cat="hero" onclick="setBrowserCategory('hero')"><span data-i18n="browser.cat.hero">英雄</span> <span class="opacity-75 mono" id="browser-count-hero">0</span></button>
+              <button class="btn btn-ghost text-[11px] px-2 py-1" data-cat="activity" onclick="setBrowserCategory('activity')"><span data-i18n="browser.cat.activity">活動</span> <span class="opacity-75 mono" id="browser-count-activity">0</span></button>
+              <button class="btn btn-ghost text-[11px] px-2 py-1" data-cat="other" onclick="setBrowserCategory('other')"><span data-i18n="browser.cat.other">其他</span> <span class="opacity-75 mono" id="browser-count-other">0</span></button>
+            </div>
+          </div>
+
+          <div id="browser-file-list" class="flex-1 overflow-y-auto" style="max-height: calc(100vh - 285px);">
+            <div class="text-[#636366] text-sm text-center py-12" data-i18n="library.loading">載入中...</div>
+          </div>
+
+          <div class="px-3 py-2 border-t border-border flex items-center justify-between text-xs text-[#636366] flex-shrink-0">
+            <span id="browser-pagination-info" class="mono">0 / 0</span>
+            <div class="flex gap-1">
+              <button class="btn btn-ghost text-xs px-2 py-1" id="btn-browser-prev" onclick="changeBrowserPage(-1)" data-i18n="browser.prev_page">上一頁</button>
+              <button class="btn btn-ghost text-xs px-2 py-1" id="btn-browser-next" onclick="changeBrowserPage(1)" data-i18n="browser.next_page">下一頁</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Preview & Spine GIF Export Panel -->
+        <div id="browser-preview-panel" class="flex-1 overflow-y-auto p-5 min-w-0" style="max-height: calc(100vh - 170px);">
+          <div class="text-center py-20 text-[#636366] text-sm" data-i18n="browser.select_hint">從左側點擊任一 .ab 檔案進行暫存預覽</div>
         </div>
       </div>
     </div>
@@ -1307,6 +1374,29 @@
         'diff.need_two': '⚠️ 需要至少兩份索引才能比對。請先點擊「建立索引」建立第一份，遊戲更新後再次建立並比對。',
         'diff.type_hero': '英雄', 'diff.type_spine': '活動Spine', 'diff.type_pack': '活動包', 'diff.type_other': '其他',
         'diff.click_extract': '點擊解包此英雄', 'diff.click_extract_pack': '點擊解包此活動包', 'diff.click_view': '點擊查看',
+        'tab.browser': '資源瀏覽',
+        'browser.title': '資源瀏覽', 'browser.desc': '瀏覽設定的遊戲資源目錄，點擊預覽並轉換 Spine GIF',
+        'browser.search_placeholder': '搜尋檔名（例如 halloween、nora、hero1004）',
+        'browser.cat.all': '全部', 'browser.cat.spine': '含 Spine', 'browser.cat.hero': '英雄', 'browser.cat.activity': '活動', 'browser.cat.other': '其他',
+        'browser.cached': '已暫存', 'browser.from_cache': '來自暫存快取', 'browser.fresh_extract': '剛解包至暫存',
+        'browser.temp_status': '預覽暫存：{0} 檔 · {1} MB', 'browser.clean_temp': '清理預覽暫存',
+        'browser.clean_temp_confirm': '確定要清理所有資源瀏覽預覽暫存？（output/temp/browser_preview/）',
+        'browser.delete_this_temp': '刪除此暫存', 'browser.delete_this_confirm': '確定要刪除此檔案的預覽暫存？',
+        'browser.repreview': '重新預覽', 'browser.open_temp_folder': '開啟暫存資料夾',
+        'browser.select_hint': '從左側點擊任一 .ab 檔案進行暫存預覽',
+        'browser.previewing': '⏳ 正在呼叫 AssetStudio 解包至暫存區預覽：{0} ...',
+        'browser.empty_files': '沒有符合條件的 .ab 檔案',
+        'browser.prev_page': '上一頁', 'browser.next_page': '下一頁',
+        'browser.spine_section': '偵測到的 Spine 組合 ({0} 完整 / {1} 總計)',
+        'browser.export_gif': '轉 GIF', 'browser.export_selected': '匯出選取為 GIF',
+        'browser.select_complete': '全選完整', 'browser.clear_sel': '清除',
+        'browser.export_id_label': '匯出 ID', 'browser.invalid_export_id': '匯出 ID 僅允許英數、底線與連字號（最多 80 字）：{0}',
+        'browser.select_spine_first': '請先勾選至少一組完整的 Spine 項目',
+        'browser.export_started': '已啟動資源瀏覽 GIF 匯出：{0}',
+        'browser.images_section': '圖片預覽 ({0})', 'browser.unmatched_section': '其他圖片 ({0})',
+        'browser.no_assets': '此 .ab 未解出圖片或 Spine 資源',
+        'browser.incomplete_hint': '缺少檔案，無法單獨轉 GIF',
+        'browser.mode_gif': '資源瀏覽 GIF',
       },
       'zh-CN': {
         'tab.library': '图鉴', 'tab.run': '执行', 'tab.settings': '设置',
@@ -1388,6 +1478,29 @@
         'diff.need_two': '⚠️ 需要至少两份索引才能比对。请先点击「建立索引」建立第一份，游戏更新后再次建立并比对。',
         'diff.type_hero': '英雄', 'diff.type_spine': '活动Spine', 'diff.type_pack': '活动包', 'diff.type_other': '其他',
         'diff.click_extract': '点击解包此英雄', 'diff.click_extract_pack': '点击解包此活动包', 'diff.click_view': '点击查看',
+        'tab.browser': '资源浏览',
+        'browser.title': '资源浏览', 'browser.desc': '浏览设定的游戏资源目录，点击预览并转换 Spine GIF',
+        'browser.search_placeholder': '搜索文件名（例如 halloween、nora、hero1004）',
+        'browser.cat.all': '全部', 'browser.cat.spine': '含 Spine', 'browser.cat.hero': '英雄', 'browser.cat.activity': '活动', 'browser.cat.other': '其他',
+        'browser.cached': '已暂存', 'browser.from_cache': '来自暂存缓存', 'browser.fresh_extract': '刚解包至暂存',
+        'browser.temp_status': '预览暂存：{0} 档 · {1} MB', 'browser.clean_temp': '清理预览暂存',
+        'browser.clean_temp_confirm': '确定要清理所有资源浏览预览暂存？（output/temp/browser_preview/）',
+        'browser.delete_this_temp': '删除此暂存', 'browser.delete_this_confirm': '确定要删除此文件的预览暂存？',
+        'browser.repreview': '重新预览', 'browser.open_temp_folder': '打开暂存文件夹',
+        'browser.select_hint': '从左侧点击任一 .ab 文件进行暂存预览',
+        'browser.previewing': '⏳ 正在调用 AssetStudio 解包至暂存区预览：{0} ...',
+        'browser.empty_files': '没有符合条件的 .ab 文件',
+        'browser.prev_page': '上一页', 'browser.next_page': '下一页',
+        'browser.spine_section': '侦测到的 Spine 组合 ({0} 完整 / {1} 总计)',
+        'browser.export_gif': '转 GIF', 'browser.export_selected': '导出选取为 GIF',
+        'browser.select_complete': '全选完整', 'browser.clear_sel': '清除',
+        'browser.export_id_label': '导出 ID', 'browser.invalid_export_id': '导出 ID 仅允许字母、数字、下划线与连字符（最多 80 字）：{0}',
+        'browser.select_spine_first': '请先勾选至少一组完整的 Spine 项目',
+        'browser.export_started': '已启动资源浏览 GIF 导出：{0}',
+        'browser.images_section': '图片预览 ({0})', 'browser.unmatched_section': '其他图片 ({0})',
+        'browser.no_assets': '此 .ab 未解出图片或 Spine 资源',
+        'browser.incomplete_hint': '缺少文件，无法单独转 GIF',
+        'browser.mode_gif': '资源浏览 GIF',
       },
       'en': {
         'tab.library': 'Library', 'tab.run': 'Run', 'tab.settings': 'Settings',
@@ -1469,6 +1582,29 @@
         'diff.need_two': '⚠️ Need at least 2 indexes to compare. Click "Build Index" first, then build again after a game update and compare.',
         'diff.type_hero': 'Hero', 'diff.type_spine': 'ActivitySpine', 'diff.type_pack': 'Pack', 'diff.type_other': 'Other',
         'diff.click_extract': 'Click to extract hero', 'diff.click_extract_pack': 'Click to extract pack', 'diff.click_view': 'Click to view',
+        'tab.browser': 'Browser',
+        'browser.title': 'Resource Browser', 'browser.desc': 'Browse configured AssetBundle folder, preview assets, and export Spine GIFs',
+        'browser.search_placeholder': 'Search filename (e.g. halloween, nora, hero1004)',
+        'browser.cat.all': 'All', 'browser.cat.spine': 'Spine', 'browser.cat.hero': 'Hero', 'browser.cat.activity': 'Activity', 'browser.cat.other': 'Other',
+        'browser.cached': 'Cached', 'browser.from_cache': 'From preview cache', 'browser.fresh_extract': 'Extracted to temp',
+        'browser.temp_status': 'Preview temp: {0} bundles · {1} MB', 'browser.clean_temp': 'Clean Preview Temp',
+        'browser.clean_temp_confirm': 'Delete all Resource Browser preview temp files? (output/temp/browser_preview/)',
+        'browser.delete_this_temp': 'Delete Temp', 'browser.delete_this_confirm': 'Delete preview temp for this bundle?',
+        'browser.repreview': 'Re-preview', 'browser.open_temp_folder': 'Open Temp Folder',
+        'browser.select_hint': 'Click any .ab file on the left to preview its contents',
+        'browser.previewing': '⏳ Extracting via AssetStudio to preview temp: {0} ...',
+        'browser.empty_files': 'No matching .ab files found',
+        'browser.prev_page': 'Prev', 'browser.next_page': 'Next',
+        'browser.spine_section': 'Detected Spine Sets ({0} complete / {1} total)',
+        'browser.export_gif': 'Export GIF', 'browser.export_selected': 'Export Selected GIFs',
+        'browser.select_complete': 'Select Complete', 'browser.clear_sel': 'Clear',
+        'browser.export_id_label': 'Export ID', 'browser.invalid_export_id': 'Export ID may only contain letters, digits, _ and - (max 80 chars): {0}',
+        'browser.select_spine_first': 'Please select at least one complete Spine item',
+        'browser.export_started': 'Started Resource Browser GIF export: {0}',
+        'browser.images_section': 'Image Preview ({0})', 'browser.unmatched_section': 'Other Images ({0})',
+        'browser.no_assets': 'No images or Spine assets found in this .ab bundle',
+        'browser.incomplete_hint': 'Missing files; cannot export GIF alone',
+        'browser.mode_gif': 'Browser GIF',
       },
       'ja': {
         'tab.library': '図鑑', 'tab.run': '実行', 'tab.settings': '設定',
@@ -1550,6 +1686,29 @@
         'diff.need_two': '⚠️ 比較には2つ以上のインデックスが必要です。「構築」で初回作成後、更新後に再度構築して比較してください。',
         'diff.type_hero': '英雄', 'diff.type_spine': 'Spine', 'diff.type_pack': 'パック', 'diff.type_other': '他',
         'diff.click_extract': 'クリックで解凍', 'diff.click_extract_pack': 'クリックでパック解凍', 'diff.click_view': 'クリックで表示',
+        'tab.browser': 'リソース閲覧',
+        'browser.title': 'リソース閲覧', 'browser.desc': '設定済みの AB フォルダを一覧表示し、プレビューと Spine GIF 出力を実行',
+        'browser.search_placeholder': 'ファイル名検索（例: halloween, nora, hero1004）',
+        'browser.cat.all': 'すべて', 'browser.cat.spine': 'Spine', 'browser.cat.hero': 'ヒーロー', 'browser.cat.activity': 'イベント', 'browser.cat.other': 'その他',
+        'browser.cached': 'キャッシュ済', 'browser.from_cache': 'プレビューキャッシュから表示', 'browser.fresh_extract': '一時フォルダへ展開済',
+        'browser.temp_status': 'プレビュー一時: {0} 件 · {1} MB', 'browser.clean_temp': 'プレビュー一時を削除',
+        'browser.clean_temp_confirm': 'すべてのプレビュー一時ファイルを削除しますか？（output/temp/browser_preview/）',
+        'browser.delete_this_temp': 'この一時を削除', 'browser.delete_this_confirm': 'このファイルの一時プレビューを削除しますか？',
+        'browser.repreview': '再プレビュー', 'browser.open_temp_folder': '一時フォルダを開く',
+        'browser.select_hint': '左の一覧から .ab ファイルをクリックしてプレビュー',
+        'browser.previewing': '⏳ AssetStudio で一時フォルダへ展開中: {0} ...',
+        'browser.empty_files': '一致する .ab ファイルがありません',
+        'browser.prev_page': '前へ', 'browser.next_page': '次へ',
+        'browser.spine_section': '検出された Spine ({0} 完全 / {1} 件)',
+        'browser.export_gif': 'GIF 出力', 'browser.export_selected': '選択を GIF 出力',
+        'browser.select_complete': '完全を全選択', 'browser.clear_sel': 'クリア',
+        'browser.export_id_label': '出力 ID', 'browser.invalid_export_id': '出力 ID は英数字・_・- のみ使用可能（最大 80 文字）: {0}',
+        'browser.select_spine_first': '完全な Spine 項目を 1 つ以上選択してください',
+        'browser.export_started': 'リソース閲覧 GIF 出力を開始: {0}',
+        'browser.images_section': '画像プレビュー ({0})', 'browser.unmatched_section': 'その他の画像 ({0})',
+        'browser.no_assets': 'この .ab には画像または Spine が見つかりませんでした',
+        'browser.incomplete_hint': 'ファイル不足のため単独で GIF 出力できません',
+        'browser.mode_gif': 'リソース閲覧 GIF',
       },
       'ko': {
         'tab.library': '도감', 'tab.run': '실행', 'tab.settings': '설정',
@@ -1631,6 +1790,29 @@
         'diff.need_two': '⚠️ 비교하려면 2개 이상의 인덱스가 필요합니다. 「구축」으로 최초 생성 후 업데이트 시 다시 구축하여 비교하세요.',
         'diff.type_hero': '영웅', 'diff.type_spine': 'Spine', 'diff.type_pack': '팩', 'diff.type_other': '기타',
         'diff.click_extract': '클릭하여 추출', 'diff.click_extract_pack': '클릭하여 팩 추출', 'diff.click_view': '클릭하여 보기',
+        'tab.browser': '리소스 탐색',
+        'browser.title': '리소스 탐색', 'browser.desc': '설정된 게임 에셋 폴더의 모든 .ab 파일을 미리보기 및 Spine GIF 변환',
+        'browser.search_placeholder': '파일명 검색 (예: halloween, nora, hero1004)',
+        'browser.cat.all': '전체', 'browser.cat.spine': 'Spine', 'browser.cat.hero': '영웅', 'browser.cat.activity': '이벤트', 'browser.cat.other': '기타',
+        'browser.cached': '캐시됨', 'browser.from_cache': '미리보기 캐시 사용', 'browser.fresh_extract': '임시 폴더로 추출됨',
+        'browser.temp_status': '미리보기 임시: {0}개 · {1} MB', 'browser.clean_temp': '미리보기 임시 삭제',
+        'browser.clean_temp_confirm': '모든 리소스 탐색 미리보기 임시 파일을 삭제할까요? (output/temp/browser_preview/)',
+        'browser.delete_this_temp': '이 임시 삭제', 'browser.delete_this_confirm': '이 파일의 미리보기 임시를 삭제할까요?',
+        'browser.repreview': '다시 미리보기', 'browser.open_temp_folder': '임시 폴더 열기',
+        'browser.select_hint': '왼쪽에서 .ab 파일을 클릭하여 임시 미리보기',
+        'browser.previewing': '⏳ AssetStudio로 임시 미리보기 추출 중: {0} ...',
+        'browser.empty_files': '일치하는 .ab 파일이 없습니다',
+        'browser.prev_page': '이전', 'browser.next_page': '다음',
+        'browser.spine_section': '감지된 Spine ({0} 완전 / {1} 전체)',
+        'browser.export_gif': 'GIF 변환', 'browser.export_selected': '선택 항목 GIF 변환',
+        'browser.select_complete': '완전 항목 선택', 'browser.clear_sel': '해제',
+        'browser.export_id_label': '내보내기 ID', 'browser.invalid_export_id': '내보내기 ID는 영문/숫자/_/- 만 허용됩니다(최대 80자): {0}',
+        'browser.select_spine_first': '완전한 Spine 항목을 하나 이상 선택하세요',
+        'browser.export_started': '리소스 탐색 GIF 내보내기 시작: {0}',
+        'browser.images_section': '이미지 미리보기 ({0})', 'browser.unmatched_section': '기타 이미지 ({0})',
+        'browser.no_assets': '이 .ab에서 이미지나 Spine을 찾지 못했습니다',
+        'browser.incomplete_hint': '파일 부족으로 단독 GIF 변환 불가',
+        'browser.mode_gif': '리소스 탐색 GIF',
       },
       'ru': {
         'tab.library': 'Библиотека', 'tab.run': 'Запуск', 'tab.settings': 'Настройки',
@@ -1712,6 +1894,29 @@
         'diff.need_two': '⚠️ Нужно минимум 2 индекса. Создайте первый, затем после обновления создайте второй и сравните.',
         'diff.type_hero': 'Герой', 'diff.type_spine': 'Spine', 'diff.type_pack': 'Пакет', 'diff.type_other': 'Прочее',
         'diff.click_extract': 'Нажмите для извлечения', 'diff.click_extract_pack': 'Нажмите для извлечения пакета', 'diff.click_view': 'Нажмите для просмотра',
+        'tab.browser': 'Обзор',
+        'browser.title': 'Обзор ресурсов', 'browser.desc': 'Просмотр всех .ab в папке ресурсов, предпросмотр и экспорт Spine GIF',
+        'browser.search_placeholder': 'Поиск по имени файла (например halloween, nora, hero1004)',
+        'browser.cat.all': 'Все', 'browser.cat.spine': 'Spine', 'browser.cat.hero': 'Герои', 'browser.cat.activity': 'События', 'browser.cat.other': 'Прочее',
+        'browser.cached': 'В кэше', 'browser.from_cache': 'Из кэша предпросмотра', 'browser.fresh_extract': 'Извлечено во временную папку',
+        'browser.temp_status': 'Временные: {0} · {1} МБ', 'browser.clean_temp': 'Очистить временные',
+        'browser.clean_temp_confirm': 'Удалить все временные файлы предпросмотра? (output/temp/browser_preview/)',
+        'browser.delete_this_temp': 'Удалить временные', 'browser.delete_this_confirm': 'Удалить временные файлы этого пакета?',
+        'browser.repreview': 'Повторить', 'browser.open_temp_folder': 'Открыть папку',
+        'browser.select_hint': 'Нажмите на любой .ab слева для предпросмотра',
+        'browser.previewing': '⏳ Извлечение через AssetStudio для предпросмотра: {0} ...',
+        'browser.empty_files': 'Файлы .ab не найдены',
+        'browser.prev_page': 'Назад', 'browser.next_page': 'Далее',
+        'browser.spine_section': 'Найденные Spine ({0} полных / {1} всего)',
+        'browser.export_gif': 'В GIF', 'browser.export_selected': 'Экспорт выбранных в GIF',
+        'browser.select_complete': 'Выбрать полные', 'browser.clear_sel': 'Сбросить',
+        'browser.export_id_label': 'ID экспорта', 'browser.invalid_export_id': 'ID экспорта может содержать только буквы, цифры, _ и - (до 80 симв.): {0}',
+        'browser.select_spine_first': 'Выберите хотя бы один полный Spine',
+        'browser.export_started': 'Запущен экспорт GIF из обзора: {0}',
+        'browser.images_section': 'Предпросмотр изображений ({0})', 'browser.unmatched_section': 'Прочие изображения ({0})',
+        'browser.no_assets': 'В этом .ab не найдено изображений или Spine',
+        'browser.incomplete_hint': 'Недостаточно файлов для экспорта GIF',
+        'browser.mode_gif': 'Обзор GIF',
       },
     };
 
@@ -1749,6 +1954,7 @@
       document.documentElement.lang = currentLang;
       if (typeof renderActivities === 'function' && activitiesData.length) renderActivities();
       if (typeof checkIndexStatus === 'function') checkIndexStatus();
+      if (typeof renderBrowserCurrentState === 'function') renderBrowserCurrentState();
       Object.keys(activityHeroesCache).forEach(aid => {
         if (typeof autoExtractActivityHeroes === 'function') {
           const d = activityHeroesCache[aid];
@@ -1800,6 +2006,7 @@ function switchTab(name) {
       if (name === 'library') loadLibrary();
       if (name === 'settings') loadConfig();
       if (name === 'activities') { loadActivities(); }
+      if (name === 'browser') { loadBrowserFiles(); loadBrowserTempStatus(); }
       if (name === 'diff') { checkIndexStatus(); }
     }
 
@@ -1823,7 +2030,8 @@ function switchTab(name) {
           dot.className = 'dot dot-running';
           const modeLabel = {
             extract_only: t('run.extract'), unpack_only: t('run.unpack'), extract_and_unpack: t('run.extract_and_unpack'),
-            gif_only: t('run.gif_only'), extract_and_gif: t('run.extract_and_gif'), full: t('run.full')
+            gif_only: t('run.gif_only'), extract_and_gif: t('run.extract_and_gif'), full: t('run.full'),
+            browser_gif: t('browser.mode_gif')
           };
           let displayMode = data.mode;
           if (data.mode && data.mode.startsWith('activity:')) {
@@ -2854,6 +3062,427 @@ function renderPackBrowser(activityId, data) {
         }
       } catch (e) { alert(e.message); }
     }
+
+    // Resource Browser
+    let browserState = {
+      query: '',
+      category: 'all',
+      sort: 'name',
+      order: 'asc',
+      page: 1,
+      pageSize: 100,
+      totalPages: 1,
+      filesData: null,
+      selectedFilename: null,
+      previewData: null,
+      previewLoading: false,
+      imageZoom: 'md',
+      tempStatus: null,
+    };
+    let browserSearchTimer = null;
+    let browserPreviewReqId = 0;
+
+    function escapeBrowserHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatBrowserSize(bytes) {
+      const b = Number(bytes) || 0;
+      if (b >= 1048576) return `${(b / 1048576).toFixed(2)} MB`;
+      if (b >= 1024) return `${(b / 1024).toFixed(1)} KB`;
+      return `${b} B`;
+    }
+
+    function renderBrowserCurrentState() {
+      if (browserState.tempStatus) renderBrowserTempStatus();
+      if (browserState.filesData) renderBrowserFileList();
+      if (browserState.previewData) renderBrowserPreview();
+    }
+
+    async function loadBrowserFiles() {
+      const listEl = document.getElementById('browser-file-list');
+      try {
+        const params = [
+          `q=${encodeURIComponent(browserState.query)}`,
+          `category=${encodeURIComponent(browserState.category)}`,
+          `sort=${encodeURIComponent(browserState.sort)}`,
+          `order=${encodeURIComponent(browserState.order)}`,
+          `page=${browserState.page}`,
+          `page_size=${browserState.pageSize}`,
+        ].join('&');
+        const data = await api(`/api/resource-browser/files?${params}`);
+        browserState.filesData = data;
+        browserState.page = data.page || 1;
+        browserState.totalPages = data.total_pages || 1;
+        renderBrowserFileList();
+      } catch (e) {
+        if (listEl) {
+          listEl.innerHTML = `<div class="text-red-400 text-xs text-center p-6">${escapeBrowserHtml(e.message)}</div>`;
+        }
+      }
+    }
+
+    function renderBrowserFileList() {
+      const data = browserState.filesData;
+      if (!data) return;
+
+      const folderEl = document.getElementById('browser-folder-path');
+      if (folderEl && data.folder) {
+        folderEl.textContent = `${data.folder} (${data.total_files})`;
+      }
+
+      const counts = data.counts || {};
+      ['all', 'spine', 'hero', 'activity', 'other'].forEach(cat => {
+        const countEl = document.getElementById(`browser-count-${cat}`);
+        if (countEl) countEl.textContent = String(counts[cat] ?? 0);
+      });
+
+      const chipsEl = document.getElementById('browser-category-chips');
+      if (chipsEl && chipsEl.querySelectorAll) {
+        chipsEl.querySelectorAll('button[data-cat]').forEach(btn => {
+          const active = btn.dataset.cat === browserState.category;
+          btn.className = `btn ${active ? 'btn-primary' : 'btn-ghost'} text-[11px] px-2 py-1`;
+        });
+      }
+
+      const listEl = document.getElementById('browser-file-list');
+      const items = data.items || [];
+      if (!items.length) {
+        listEl.innerHTML = `<div class="text-[#636366] text-xs text-center py-12">${escapeBrowserHtml(t('browser.empty_files'))}</div>`;
+      } else {
+        const tagLabels = {
+          spine: 'Spine',
+          hero: t('browser.cat.hero'),
+          activity: t('browser.cat.activity'),
+          other: t('browser.cat.other'),
+        };
+        listEl.innerHTML = items.map((item, idx) => {
+          const selected = item.filename === browserState.selectedFilename;
+          const tagBadges = (item.tags || []).map(tag =>
+            `<span class="badge badge-type text-[10px] py-0 px-1.5">${escapeBrowserHtml(tagLabels[tag] || tag)}</span>`
+          ).join('');
+          const cachedBadge = item.is_cached
+            ? `<span class="badge badge-ready text-[10px] py-0 px-1.5">${escapeBrowserHtml(t('browser.cached'))}</span>`
+            : '';
+          return `
+            <div class="hero-card cursor-pointer ${selected ? 'bg-accent-muted' : ''}" onclick="previewBrowserFileByIndex(${idx})">
+              <div class="flex-1 min-w-0">
+                <div class="text-xs mono font-medium truncate" title="${escapeBrowserHtml(item.filename)}">${escapeBrowserHtml(item.filename)}</div>
+                <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                  ${tagBadges}
+                  ${cachedBadge}
+                  <span class="text-[10px] text-[#636366] mono">${formatBrowserSize(item.size)}</span>
+                </div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      const infoEl = document.getElementById('browser-pagination-info');
+      if (infoEl) {
+        const filtered = data.filtered_count || 0;
+        const start = filtered ? ((browserState.page - 1) * browserState.pageSize + 1) : 0;
+        const end = Math.min(filtered, browserState.page * browserState.pageSize);
+        infoEl.textContent = `${start}-${end} / ${filtered} (P.${browserState.page}/${browserState.totalPages})`;
+      }
+      const prevBtn = document.getElementById('btn-browser-prev');
+      const nextBtn = document.getElementById('btn-browser-next');
+      if (prevBtn) prevBtn.disabled = browserState.page <= 1;
+      if (nextBtn) nextBtn.disabled = browserState.page >= browserState.totalPages;
+    }
+
+    function onBrowserSearchInput() {
+      const input = document.getElementById('browser-search');
+      browserState.query = input ? input.value : '';
+      browserState.page = 1;
+      clearTimeout(browserSearchTimer);
+      browserSearchTimer = setTimeout(() => { loadBrowserFiles(); }, 250);
+    }
+
+    async function setBrowserCategory(cat) {
+      browserState.category = cat;
+      browserState.page = 1;
+      await loadBrowserFiles();
+    }
+
+    async function setBrowserSort(value) {
+      const [sort, order] = String(value || 'name:asc').split(':');
+      browserState.sort = sort || 'name';
+      browserState.order = order || 'asc';
+      browserState.page = 1;
+      await loadBrowserFiles();
+    }
+
+    async function changeBrowserPage(delta) {
+      const next = Math.max(1, Math.min(browserState.totalPages, browserState.page + delta));
+      if (next === browserState.page) return;
+      browserState.page = next;
+      await loadBrowserFiles();
+    }
+
+    function previewBrowserFileByIndex(idx) {
+      const items = (browserState.filesData && browserState.filesData.items) || [];
+      const item = items[idx];
+      if (!item) return;
+      previewBrowserFile(item.filename, false);
+    }
+
+    async function previewBrowserFile(filename, force = false) {
+      if (browserState.previewLoading && browserState.selectedFilename === filename) return;
+      const reqId = ++browserPreviewReqId;
+      browserState.selectedFilename = filename;
+      browserState.previewLoading = true;
+      renderBrowserFileList();
+
+      const panel = document.getElementById('browser-preview-panel');
+      if (panel) {
+        panel.innerHTML = `<div class="card p-6 text-center text-xs text-[#f5a623]">${escapeBrowserHtml(t('browser.previewing', filename))}</div>`;
+      }
+
+      try {
+        const data = await api('/api/resource-browser/preview', 'POST', { filename, force: !!force });
+        if (reqId !== browserPreviewReqId) return;
+        browserState.previewData = data;
+        renderBrowserPreview();
+        await Promise.all([loadBrowserTempStatus(), loadBrowserFiles()]);
+      } catch (e) {
+        if (reqId !== browserPreviewReqId) return;
+        browserState.previewData = null;
+        if (panel) {
+          panel.innerHTML = `<div class="card p-5 text-xs text-red-400">${escapeBrowserHtml(e.message)}</div>`;
+        }
+      } finally {
+        if (reqId === browserPreviewReqId) {
+          browserState.previewLoading = false;
+        }
+      }
+    }
+
+    function setBrowserImageZoom(size) {
+      browserState.imageZoom = size;
+      renderBrowserPreview();
+    }
+
+    function selectAllCompleteBrowserSpines(checked) {
+      document.querySelectorAll('.browser-spine-cb').forEach(cb => {
+        if (!cb.disabled) cb.checked = !!checked;
+      });
+    }
+
+    function renderBrowserPreview() {
+      const panel = document.getElementById('browser-preview-panel');
+      const d = browserState.previewData;
+      if (!panel || !d) return;
+
+      const zoomClass = browserState.imageZoom === 'lg' ? 'h-48' : browserState.imageZoom === 'sm' ? 'h-20' : 'h-32';
+      const gridClass = browserState.imageZoom === 'lg'
+        ? 'grid-cols-2 md:grid-cols-3'
+        : browserState.imageZoom === 'sm'
+          ? 'grid-cols-4 sm:grid-cols-6 md:grid-cols-8'
+          : 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5';
+
+      let html = `
+        <div class="card p-4 mb-4">
+          <div class="flex items-start justify-between gap-3 flex-wrap">
+            <div class="min-w-0">
+              <div class="text-sm font-semibold mono break-all">${escapeBrowserHtml(d.filename)}</div>
+              <div class="flex items-center gap-2 mt-1.5 flex-wrap text-[11px] text-[#636366]">
+                <span class="badge ${d.from_cache ? 'badge-ready' : 'badge-type'}">${escapeBrowserHtml(d.from_cache ? t('browser.from_cache') : t('browser.fresh_extract'))}</span>
+                <span class="mono">${formatBrowserSize(d.temp_size)}</span>
+                <span>${d.spine_count} Spine · ${d.image_count} PNG</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button class="btn btn-secondary text-xs" onclick="repreviewCurrentBrowserFile()">${escapeBrowserHtml(t('browser.repreview'))}</button>
+              <button class="btn btn-ghost text-xs" onclick="openCurrentBrowserTempFolder()">${escapeBrowserHtml(t('browser.open_temp_folder'))}</button>
+              <button class="btn btn-danger text-xs" onclick="deleteBrowserTemp('${escapeBrowserHtml(d.cache_key)}')">${escapeBrowserHtml(t('browser.delete_this_temp'))}</button>
+            </div>
+          </div>
+        </div>`;
+
+      const spines = d.spine_items || [];
+      if (spines.length) {
+        html += `<div class="mb-6">`;
+        html += `<div class="flex items-center justify-between mb-3 flex-wrap gap-2">`;
+        html += `<h3 class="text-sm font-semibold">${escapeBrowserHtml(t('browser.spine_section', d.complete_spine_count, d.spine_count))}</h3>`;
+        if (d.complete_spine_count > 0) {
+          html += `<div class="flex items-center gap-1.5">
+            <button class="btn btn-ghost text-xs px-2 py-1" onclick="selectAllCompleteBrowserSpines(true)">${escapeBrowserHtml(t('browser.select_complete'))}</button>
+            <button class="btn btn-ghost text-xs px-2 py-1" onclick="selectAllCompleteBrowserSpines(false)">${escapeBrowserHtml(t('browser.clear_sel'))}</button>
+            <button class="btn btn-glow text-xs" onclick="exportSelectedBrowserSpines()">${escapeBrowserHtml(t('browser.export_selected'))}</button>
+          </div>`;
+        }
+        html += `</div>`;
+
+        html += `<div class="grid grid-cols-1 xl:grid-cols-2 gap-3">`;
+        spines.forEach((item, idx) => {
+          const badge = (ok, label) => `<span class="badge ${ok ? 'badge-ready' : 'badge-partial'} text-[10px]">${ok ? '✓' : '✕'} ${escapeBrowserHtml(label)}</span>`;
+          html += `
+            <div class="card p-3 flex gap-3 items-start ${item.complete ? '' : 'opacity-65'}">
+              <input type="checkbox" class="browser-spine-cb mt-1" value="${escapeBrowserHtml(item.item_id)}" ${item.complete ? 'checked' : 'disabled'}>
+              ${item.preview_image_url
+                ? `<a href="${escapeBrowserHtml(item.preview_image_url)}" target="_blank" rel="noopener" class="w-20 h-20 rounded flex-shrink-0 overflow-hidden border border-border flex items-center justify-center" style="background:var(--bg-overlay)"><img src="${escapeBrowserHtml(item.preview_image_url)}" loading="lazy" class="w-full h-full object-contain" alt="${escapeBrowserHtml(item.stem)}"></a>`
+                : `<div class="w-20 h-20 rounded flex-shrink-0 border border-border flex items-center justify-center text-xs text-[#636366]" style="background:var(--bg-overlay)">N/A</div>`
+              }
+              <div class="flex-1 min-w-0 space-y-2">
+                <div class="text-xs font-semibold mono truncate" title="${escapeBrowserHtml(item.stem)}">${escapeBrowserHtml(item.stem)}</div>
+                <div class="flex flex-wrap gap-1">
+                  ${badge(item.has_skeleton, t('library.hero.skeleton'))}
+                  ${badge(item.has_atlas, t('library.hero.atlas'))}
+                  ${badge(item.has_texture, t('library.hero.texture'))}
+                </div>
+                ${item.complete
+                  ? `<div class="flex items-center gap-2 flex-wrap">
+                      <label class="text-[11px] text-[#636366]">${escapeBrowserHtml(t('browser.export_id_label'))}</label>
+                      <input id="browser-export-id-${escapeBrowserHtml(item.item_id)}" type="text" class="input text-xs py-1 px-2 mono flex-1" style="min-width:140px" value="${escapeBrowserHtml(item.default_export_id)}">
+                      <button class="btn btn-primary text-xs px-2.5 py-1" onclick="exportBrowserSpineByIndex(${idx})">${escapeBrowserHtml(t('browser.export_gif'))}</button>
+                    </div>`
+                  : `<div class="text-[11px] text-[#f5a623]">${escapeBrowserHtml(t('browser.incomplete_hint'))}</div>`
+                }
+              </div>
+            </div>`;
+        });
+        html += `</div></div>`;
+      }
+
+      const images = spines.length ? (d.unmatched_images || []) : (d.all_images || []);
+      const imgTitle = spines.length
+        ? t('browser.unmatched_section', images.length)
+        : t('browser.images_section', images.length);
+
+      if (images.length) {
+        html += `<div>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-semibold">${escapeBrowserHtml(imgTitle)}</h3>
+            <div class="flex gap-1">
+              <button class="btn ${browserState.imageZoom === 'sm' ? 'btn-primary' : 'btn-ghost'} text-[10px] px-2 py-0.5" onclick="setBrowserImageZoom('sm')">S</button>
+              <button class="btn ${browserState.imageZoom === 'md' ? 'btn-primary' : 'btn-ghost'} text-[10px] px-2 py-0.5" onclick="setBrowserImageZoom('md')">M</button>
+              <button class="btn ${browserState.imageZoom === 'lg' ? 'btn-primary' : 'btn-ghost'} text-[10px] px-2 py-0.5" onclick="setBrowserImageZoom('lg')">L</button>
+            </div>
+          </div>
+          <div class="grid ${gridClass} gap-2">`;
+        images.forEach(img => {
+          html += `
+            <a href="${escapeBrowserHtml(img.url)}" target="_blank" rel="noopener" class="card p-1.5 text-center block" style="background:var(--bg-overlay)" title="${escapeBrowserHtml(img.rel_path)}">
+              <img src="${escapeBrowserHtml(img.url)}" loading="lazy" class="w-full ${zoomClass} object-contain rounded">
+              <div class="text-[10px] mono text-[#8e8e93] truncate mt-1">${escapeBrowserHtml(img.name)}</div>
+              <div class="text-[9px] text-[#636366] mono">${formatBrowserSize(img.size)}</div>
+            </a>`;
+        });
+        html += `</div></div>`;
+      } else if (!spines.length) {
+        html += `<div class="card p-8 text-center text-xs text-[#636366]">${escapeBrowserHtml(t('browser.no_assets'))}</div>`;
+      }
+
+      panel.innerHTML = html;
+    }
+
+    function repreviewCurrentBrowserFile() {
+      if (browserState.selectedFilename) {
+        previewBrowserFile(browserState.selectedFilename, true);
+      }
+    }
+
+    async function openCurrentBrowserTempFolder() {
+      const dir = browserState.previewData && browserState.previewData.preview_dir;
+      if (!dir) return;
+      try {
+        await api('/api/open-folder', 'POST', { path: dir });
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    function exportBrowserSpineByIndex(idx) {
+      const spines = (browserState.previewData && browserState.previewData.spine_items) || [];
+      const item = spines[idx];
+      if (!item) return;
+      exportBrowserSpine([item.item_id]);
+    }
+
+    function exportSelectedBrowserSpines() {
+      const checked = [...document.querySelectorAll('.browser-spine-cb:checked')].map(cb => cb.value);
+      if (!checked.length) {
+        alert(t('browser.select_spine_first'));
+        return;
+      }
+      exportBrowserSpine(checked);
+    }
+
+    async function exportBrowserSpine(itemIds) {
+      const d = browserState.previewData;
+      if (!d || !itemIds || !itemIds.length) return;
+
+      const customIds = {};
+      for (const iid of itemIds) {
+        const input = document.getElementById(`browser-export-id-${iid}`);
+        const val = input ? input.value.trim() : '';
+        if (val) {
+          if (!/^[A-Za-z0-9_-]{1,80}$/.test(val)) {
+            alert(t('browser.invalid_export_id', val));
+            return;
+          }
+          customIds[iid] = val;
+        }
+      }
+
+      try {
+        const res = await api('/api/resource-browser/export-gif', 'POST', {
+          cache_key: d.cache_key,
+          item_ids: itemIds,
+          custom_ids: customIds,
+        });
+        appendLog(t('browser.export_started', (res.hero_ids || []).join(', ')));
+        switchTab('run');
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function loadBrowserTempStatus() {
+      try {
+        const status = await api('/api/resource-browser/temp-status');
+        browserState.tempStatus = status;
+        renderBrowserTempStatus();
+      } catch {}
+    }
+
+    function renderBrowserTempStatus() {
+      const pill = document.getElementById('browser-temp-pill');
+      const s = browserState.tempStatus;
+      if (!pill || !s) return;
+      const mb = ((s.total_size || 0) / 1048576).toFixed(1);
+      pill.textContent = t('browser.temp_status', s.cache_count || 0, mb);
+    }
+
+    async function deleteBrowserTemp(cacheKey) {
+      const msg = cacheKey ? t('browser.delete_this_confirm') : t('browser.clean_temp_confirm');
+      if (!confirm(msg)) return;
+      try {
+        const url = cacheKey
+          ? `/api/resource-browser/temp/${encodeURIComponent(cacheKey)}`
+          : '/api/resource-browser/temp';
+        await api(url, 'DELETE');
+        if (!cacheKey || (browserState.previewData && browserState.previewData.cache_key === cacheKey)) {
+          browserPreviewReqId++;
+          browserState.previewLoading = false;
+          browserState.previewData = null;
+          const panel = document.getElementById('browser-preview-panel');
+          if (panel) {
+            panel.innerHTML = `<div class="text-center py-20 text-[#636366] text-sm">${escapeBrowserHtml(t('browser.select_hint'))}</div>`;
+          }
+        }
+        await Promise.all([loadBrowserTempStatus(), loadBrowserFiles()]);
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+    // End Resource Browser
   </script>
 </body>
 </html>
