@@ -36,6 +36,57 @@ class SpineExporterService:
 
         return p
 
+    def _version_sort_key(self, path: Path) -> tuple[int, ...]:
+        parts = []
+        for token in path.name.lstrip("vV").split("."):
+            try:
+                parts.append(int(token))
+            except ValueError:
+                return (-1,)
+        return tuple(parts)
+
+    def _nvm_install_roots(self, cli_path: Path) -> list[Path]:
+        candidates = [
+            cli_path.parent.parent / "installs",
+            cli_path.parent.parent,
+        ]
+        nvm_home = os.environ.get("NVM_HOME")
+        if nvm_home:
+            nvm_path = Path(nvm_home)
+            candidates.extend([nvm_path / "installs", nvm_path])
+
+        seen: set[Path] = set()
+        roots: list[Path] = []
+        for candidate in candidates:
+            if not candidate.is_dir():
+                continue
+            resolved = candidate.resolve()
+            if resolved not in seen:
+                seen.add(resolved)
+                roots.append(candidate)
+        return roots
+
+    def _find_nvm_js_entry(self, cli_path: Path) -> Path | None:
+        # When NVM switches active Node versions (e.g. v18 -> v20), global packages
+        # and native addons like canvas remain in the older version's install folder.
+        for root in self._nvm_install_roots(cli_path):
+            version_dirs = sorted(
+                (d for d in root.iterdir() if d.is_dir()),
+                key=self._version_sort_key,
+                reverse=True,
+            )
+            for version_dir in version_dirs:
+                for node_rel, modules_rel in (
+                    ("node.exe", "node_modules"),
+                    ("bin/node", "lib/node_modules"),
+                ):
+                    node_bin = version_dir / node_rel
+                    js_entry = version_dir / modules_rel / "spine-exporter" / "dist" / "cli" / "index.js"
+                    if node_bin.is_file() and js_entry.is_file():
+                        logger.info(f"[SpineExporter] Using NVM package from {version_dir.name}: {js_entry}")
+                        return js_entry
+        return None
+
     def _find_js_entry(self, ps1_path: Path) -> Path | None:
         npm_modules = ps1_path.parent / "node_modules" / "spine-exporter"
         js_entry = npm_modules / "dist" / "cli" / "index.js"
@@ -50,13 +101,27 @@ class SpineExporterService:
                 js_entry = Path(stdout.strip()) / "spine-exporter" / "dist" / "cli" / "index.js"
                 if js_entry.is_file():
                     return js_entry
-        return None
+        return self._find_nvm_js_entry(ps1_path)
+
+    def _find_node_command(self, cli: Path, js_entry: Path) -> str | None:
+        # Pair a package inside a versioned Node prefix with that prefix's own node binary
+        # so native modules (e.g. canvas) match NODE_MODULE_VERSION.
+        if len(js_entry.parents) >= 5 and js_entry.parents[3].name == "node_modules":
+            node_prefix = js_entry.parents[4]
+            for candidate in (node_prefix / "node.exe", node_prefix / "bin" / "node"):
+                if candidate.is_file():
+                    return str(candidate)
+            if node_prefix.name == "lib":
+                bin_node = node_prefix.parent / "bin" / "node"
+                if bin_node.is_file():
+                    return str(bin_node)
+        node = cli.parent / "node.exe"
+        return str(node) if node.is_file() else shutil.which("node")
 
     def _build_cmd(self, args: list[str]) -> list[str]:
         cli = self.cli_path
         js_entry = cli if cli.suffix.lower() == '.js' else self._find_js_entry(cli)
-        node = cli.parent / "node.exe"
-        node_command = str(node) if node.is_file() else shutil.which("node")
+        node_command = self._find_node_command(cli, js_entry) if js_entry else None
         if not js_entry or not node_command:
             raise RuntimeError("Cannot locate spine-exporter JavaScript entry and Node.js. "
                                "Complete-image export requires the npm spine-exporter package.")

@@ -37,6 +37,39 @@ class SpineExporterCommandTests(unittest.TestCase):
                 self.assertEqual(SpineExporterService(str(cli))._find_js_entry(cli), entry)
                 self.assertEqual(runner.call_args.args[0], [str(cli.parent / "npm.exe"), "root", "-g"])
 
+    def test_nvm_fallback_pairs_older_install_with_matching_node(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            shim_dir = root / ".nodejs"
+            shim_dir.mkdir()
+            cli = shim_dir / "spine-export-cli.exe"
+            cli.touch()
+            (shim_dir / "npm.exe").touch()
+            (shim_dir / "node.exe").touch()
+
+            v20 = root / "installs" / "v20.19.5"
+            (v20 / "node_modules" / "spine-exporter" / "node_modules").mkdir(parents=True)
+            (v20 / "node.exe").touch()
+
+            v18_old = root / "installs" / "v18.9.0"
+            old_entry = v18_old / "node_modules" / "spine-exporter" / "dist" / "cli" / "index.js"
+            old_entry.parent.mkdir(parents=True)
+            old_entry.touch()
+            (v18_old / "node.exe").touch()
+
+            v18_new = root / "installs" / "v18.19.1"
+            new_entry = v18_new / "node_modules" / "spine-exporter" / "dist" / "cli" / "index.js"
+            new_entry.parent.mkdir(parents=True)
+            new_entry.touch()
+            (v18_new / "node.exe").touch()
+
+            with patch("src.services.spine_exporter_service.ProcessRunner") as runner:
+                runner.return_value.run.return_value = (0, str(v20 / "node_modules"), "")
+                cmd = SpineExporterService(str(cli))._build_cmd(["--help"])
+                self.assertEqual(cmd[0], str(v18_new / "node.exe"))
+                self.assertEqual(cmd[1], "--experimental-loader")
+                self.assertEqual(cmd[3:], [str(new_entry), "--help"])
+
     def test_missing_package_fails_validation_instead_of_using_unsafe_cli(self):
         with tempfile.TemporaryDirectory() as folder:
             cli = Path(folder) / "spine-export-cli.exe"
