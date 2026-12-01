@@ -3064,7 +3064,7 @@ function renderPackBrowser(activityId, data) {
     }
 
     // Resource Browser
-    let browserState = {
+    var browserState = {
       query: '',
       category: 'all',
       sort: 'name',
@@ -3079,8 +3079,8 @@ function renderPackBrowser(activityId, data) {
       imageZoom: 'md',
       tempStatus: null,
     };
-    let browserSearchTimer = null;
-    let browserPreviewReqId = 0;
+    var browserSearchTimer = null;
+    var browserPreviewReqId = 0;
 
     function escapeBrowserHtml(str) {
       return String(str ?? '')
@@ -3099,6 +3099,7 @@ function renderPackBrowser(activityId, data) {
     }
 
     function renderBrowserCurrentState() {
+      if (!browserState) return;
       if (browserState.tempStatus) renderBrowserTempStatus();
       if (browserState.filesData) renderBrowserFileList();
       if (browserState.previewData) renderBrowserPreview();

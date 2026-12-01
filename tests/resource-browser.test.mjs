@@ -318,3 +318,36 @@ test('all 6 locales define tab.browser and core browser.* keys', () => {
     }
   }
 });
+
+test('full page script initializes cleanly without TDZ ReferenceError when applyLang runs before Resource Browser block', () => {
+  const scriptStart = html.lastIndexOf('<script>') + '<script>'.length;
+  const scriptEnd = html.lastIndexOf('</script>');
+  const fullScript = html.slice(scriptStart, scriptEnd);
+  const { getEl } = createFakeDom();
+
+  const ctx = {
+    window: { isSecureContext: true, addEventListener() {} },
+    navigator: { language: 'zh-TW' },
+    location: { host: '127.0.0.1:8000' },
+    localStorage: { getItem: () => null, setItem() {} },
+    WebSocket: class { constructor() {} },
+    fetch: () => Promise.resolve({ ok: true, text: async () => '{}' }),
+    setInterval: () => 1,
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    alert: () => {},
+    confirm: () => true,
+    encodeURIComponent,
+    document: {
+      documentElement: { className: '', lang: '' },
+      getElementById: (id) => getEl(id),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => ({ className: '', textContent: '', style: {} }),
+    },
+  };
+  vm.createContext(ctx);
+  assert.doesNotThrow(() => vm.runInContext(fullScript, ctx));
+  assert.equal(typeof ctx.browserState, 'object');
+  assert.equal(ctx.browserState.category, 'all');
+});
