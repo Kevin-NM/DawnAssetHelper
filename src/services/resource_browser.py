@@ -305,9 +305,11 @@ def _logical_stem(filename: str) -> str:
 
 
 def _is_atlas_file(path: Path) -> bool:
+    if path.suffix.lower() == ".json":
+        return False
     lower = path.name.lower()
     if any(lower.endswith(s) for s in COMPOUND_ATLAS_SUFFIXES) or "_atlas" in lower:
-        return True
+        return is_atlas_text(path)
     if path.suffix.lower() in (".txt", ".asset", ".prefab") and is_atlas_text(path):
         return True
     return False
@@ -437,10 +439,17 @@ def inspect_preview_dir(
         used_item_ids.add(candidate)
         return candidate
 
-    for atlas in atlas_paths:
+    parsed_atlases = [(atlas, parse_spine_atlas(atlas)) for atlas in atlas_paths]
+    parsed_atlases.sort(
+        key=lambda pair: (
+            not bool(pair[1].get("pages")),
+            pair[0].relative_to(raw_dir).as_posix().lower(),
+        )
+    )
+
+    for atlas, atlas_data in parsed_atlases:
         stem = _logical_stem(atlas.name)
         stem_lower = stem.lower()
-        atlas_data = parse_spine_atlas(atlas)
         pages = atlas_data.get("pages", [])
 
         # Match skeleton

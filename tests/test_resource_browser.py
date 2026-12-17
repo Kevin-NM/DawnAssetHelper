@@ -290,6 +290,80 @@ class ResourceBrowserPreviewAndSpineTests(unittest.TestCase):
             self.assertEqual(by_stem["hero1004"]["default_export_id"], "earlyres_hero1004_2")
             self.assertEqual(by_stem["skin_a"]["default_export_id"], "skin_a_2")
 
+    def test_inspect_and_stage_ignore_unity_monobehaviour_atlas_metadata(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            out_dir, lib_dir = root / "output", root / "library"
+            config = _make_config(out_dir, lib_dir)
+            key = make_cache_key("activities_packs_prefabs_activity_2026christmas_2408097224.ab")
+            cache_dir = out_dir / PREVIEW_TEMP_REL / key
+            raw = cache_dir / "raw"
+            mono_dir = raw / "MonoBehaviour"
+            txt_dir = raw / "TextAsset"
+            tex_dir = raw / "Texture2D"
+            mono_dir.mkdir(parents=True)
+            txt_dir.mkdir(parents=True)
+            tex_dir.mkdir(parents=True)
+            (cache_dir / "preview_meta.json").write_text(
+                json.dumps({"filename": "activities_packs_prefabs_activity_2026christmas_2408097224.ab", "cache_key": key}),
+                encoding="utf-8",
+            )
+
+            # Unity Spine AtlasAsset / SkeletonDataAsset MonoBehaviour exports that sort before TextAsset/
+            (mono_dir / "activity_2026Christmas_kb1_Atlas.json").write_text(
+                json.dumps({
+                    "m_GameObject": {"m_FileID": 0, "m_PathID": 0},
+                    "m_Enabled": 1,
+                    "m_Name": "activity_2026Christmas_kb1_Atlas",
+                    "atlasFile": {"m_FileID": 0, "m_PathID": -4843363993510519596},
+                }),
+                encoding="utf-8",
+            )
+            (mono_dir / "activity_2026Christmas_kb1_Atlas.txt").write_text(
+                'MonoBehaviour Base\n  string m_Name = "activity_2026Christmas_kb1_Atlas"\n',
+                encoding="utf-8",
+            )
+            (mono_dir / "activity_2026Christmas_kb1_SkeletonData.json").write_text(
+                json.dumps({
+                    "m_Name": "activity_2026Christmas_kb1_SkeletonData",
+                    "skeletonJSON": {"m_FileID": 0, "m_PathID": -4821141258493847468},
+                }),
+                encoding="utf-8",
+            )
+
+            # Real Spine assets in TextAsset/ and Texture2D/
+            Image.new("RGBA", (64, 64), "red").save(tex_dir / "activity_2026Christmas_kb1.png")
+            _write_atlas(
+                txt_dir / "activity_2026Christmas_kb1.atlas.prefab",
+                [("activity_2026Christmas_kb1.png", 64, 64)],
+            )
+            (txt_dir / "activity_2026Christmas_kb1.skel.prefab").write_bytes(
+                b"\x1cj/+tgPOtBxL71vA0QQnHWaYCfcM\x073.8.99" + b"\x00" * 30
+            )
+
+            # A genuine _atlas.txt Spine atlas should still be detected
+            Image.new("RGBA", (32, 32), "blue").save(tex_dir / "legacy_hero.png")
+            _write_atlas(txt_dir / "legacy_hero_atlas.txt", [("legacy_hero.png", 32, 32)])
+            (txt_dir / "legacy_hero.skel").write_bytes(b"\x04abcd\x063.8.75" + b"\x00" * 30)
+
+            info = inspect_preview_dir(raw, "activities_packs_prefabs_activity_2026christmas_2408097224.ab", key)
+            self.assertEqual(info["spine_count"], 2)
+            self.assertEqual(info["complete_spine_count"], 2)
+
+            by_stem = {item["stem"]: item for item in info["spine_items"]}
+            kb1 = by_stem["activity_2026Christmas_kb1"]
+            self.assertTrue(kb1["complete"])
+            self.assertEqual(kb1["atlas_file"], "TextAsset/activity_2026Christmas_kb1.atlas.prefab")
+            self.assertEqual(kb1["skeleton_file"], "TextAsset/activity_2026Christmas_kb1.skel.prefab")
+            self.assertEqual(by_stem["legacy_hero"]["atlas_file"], "TextAsset/legacy_hero_atlas.txt")
+
+            run_id, _groups, _staged = stage_preview_spine_items(key, [kb1["item_id"]], config, out_dir)
+            staged_atlas = out_dir / "runs" / run_id / "heroes" / "activity_2026Christmas_kb1" / "matched" / "activity_2026Christmas_kb1.atlas"
+            atlas_text = staged_atlas.read_text(encoding="utf-8")
+            self.assertIn("activity_2026Christmas_kb1.png", atlas_text)
+            self.assertIn("size: 64,64", atlas_text)
+            self.assertNotIn("m_GameObject", atlas_text)
+
     def test_resolve_preview_image_blocks_traversal_and_non_images(self):
         with tempfile.TemporaryDirectory() as folder:
             out_dir = Path(folder) / "output"
