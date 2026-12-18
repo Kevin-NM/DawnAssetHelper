@@ -283,16 +283,6 @@ async def api_hero_preview(hero_id: str, req: HeroPreviewRequest | None = None):
         raise HTTPException(400, "asset_bundle_folder not set or does not exist")
 
     try:
-        cached = (not req.force) and is_hero_preview_cached(folder, hero_id, config.output_root)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from exc
-    except FileNotFoundError as exc:
-        raise HTTPException(404, str(exc)) from exc
-
-    if not cached and (worker_status["running"] or (active_worker and active_worker.isRunning())):
-        raise HTTPException(409, "A job is already running; cached previews are still available")
-
-    try:
         result = await asyncio.to_thread(
             preview_hero,
             folder,
@@ -661,7 +651,7 @@ async def api_run(req: RunRequest):
     global active_worker
     if active_worker and active_worker.isRunning():
         raise HTTPException(409, "A job is already running")
-    if _any_preview_running():
+    if is_preview_running():
         raise HTTPException(409, "A preview extraction is currently running")
 
     config = get_config()
@@ -1058,7 +1048,7 @@ async def api_activity_extract(activity_id: str, req: ActivityExtractRequest):
     global active_worker
     if active_worker and active_worker.isRunning():
         raise HTTPException(409, "A job is already running")
-    if _any_preview_running():
+    if is_preview_running():
         raise HTTPException(409, "A preview extraction is currently running")
 
     from src.services.activity_scanner import detect_activities, find_hero_ab_files
@@ -1344,7 +1334,7 @@ async def api_browser_export_gif(req: BrowserExportGifRequest):
     global active_worker, _log_connected
     if worker_status["running"] or (active_worker and active_worker.isRunning()):
         raise HTTPException(409, "A job is already running")
-    if _any_preview_running():
+    if is_preview_running():
         raise HTTPException(409, "A preview extraction is currently running")
 
     config = get_config()

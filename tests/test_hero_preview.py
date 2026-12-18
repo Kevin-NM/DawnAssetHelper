@@ -233,9 +233,8 @@ class HeroPreviewApiTests(unittest.TestCase):
                 self.assertFalse(by_id["hero1112"]["is_cached"])
                 self.assertEqual(by_id["hero1112"]["hero_name"], "")
 
-    def test_api_preview_cached_allowed_during_job_but_uncached_blocked_with_409(self):
+    def test_api_preview_allowed_during_running_job_for_both_cached_and_uncached(self):
         import asyncio
-        from fastapi import HTTPException
         from server import app as server
 
         with tempfile.TemporaryDirectory() as folder:
@@ -260,19 +259,28 @@ class HeroPreviewApiTests(unittest.TestCase):
             )
             cfg = _make_config(out_dir, ab_dir)
 
+            def fake_extract(self, bundle_path, output_dir, timeout_sec, export_type=None, include_types=True):
+                tex_dir = Path(output_dir) / "Texture2D"
+                tex_dir.mkdir(parents=True, exist_ok=True)
+                Image.new("RGBA", (12, 12), "green").save(tex_dir / "hero1112.png")
+                return True, "cmd", "ok", ""
+
             with patch.object(server, "get_config", return_value=cfg), \
                  patch.object(server, "_load_hero_metadata", return_value={"hero1001": {"hero_name": "凱瑟琳"}}), \
-                 patch.dict(server.worker_status, running=True):
-                with self.assertRaises(HTTPException) as err:
-                    asyncio.run(server.api_hero_preview("hero1112", server.HeroPreviewRequest()))
-                self.assertEqual(err.exception.status_code, 409)
+                 patch.dict(server.worker_status, running=True), \
+                 patch("src.services.hero_preview.AssetStudioService.validate", return_value=True), \
+                 patch("src.services.hero_preview.AssetStudioService.extract_bundle", new=fake_extract):
+                # Uncached hero preview must also succeed while a job is running
+                uncached_res = asyncio.run(server.api_hero_preview("hero1112", server.HeroPreviewRequest()))
+                self.assertFalse(uncached_res["from_cache"])
+                self.assertEqual(uncached_res["image_count"], 1)
 
                 res = asyncio.run(server.api_hero_preview("hero1001", server.HeroPreviewRequest()))
                 self.assertTrue(res["from_cache"])
                 self.assertEqual(res["hero_name"], "凱瑟琳")
                 self.assertEqual(res["image_count"], 1)
 
-    def test_api_preview_image_and_active_hero_preview_blocks_jobs_and_cleanup(self):
+    def test_api_preview_image_and_active_hero_preview_blocks_cleanup_but_not_run(self):
         import asyncio
         from fastapi import HTTPException
         from server import app as server
@@ -292,20 +300,114 @@ class HeroPreviewApiTests(unittest.TestCase):
                     server.api_hero_preview_image("hero1001", path="../preview_meta.json")
                 self.assertEqual(bad.exception.status_code, 400)
 
-        with patch.object(server, "active_worker", None), \
-             patch.dict(server.worker_status, running=False), \
-             patch.object(server, "is_hero_preview_running", return_value=True):
-            with self.assertRaises(HTTPException) as err_run:
-                asyncio.run(server.api_run(server.RunRequest(mode="extract_only", hero_ids=["hero1001"])))
-            self.assertEqual(err_run.exception.status_code, 409)
+        started = {}
 
-            with self.assertRaises(HTTPException) as err_clean:
-                asyncio.run(server.api_clean_generated())
-            self.assertEqual(err_clean.exception.status_code, 409)
+        class DummyWorker:
+            def __init__(self, config, heroes, mode, run_id=None):
+                started["mode"] = mode
+                started["hero_ids"] = [h.hero_id for h in heroes]
+                self.finished = SimpleNamespace(connect=lambda cb: None)
 
-            with self.assertRaises(HTTPException) as err_del:
-                asyncio.run(server.api_delete_all_hero_preview_temp())
-            self.assertEqual(err_del.exception.status_code, 409)
+            def isRunning(self):
+                return False
+
+            def start(self):
+                started["started"] = True
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            ab_dir = root / "ab"
+            ab_dir.mkdir()
+            (ab_dir / "roles_showroles_prefabs_hero1001_10.ab").write_bytes(b"a" * 64_000)
+            cfg = _make_config(root / "output", ab_dir)
+
+            with patch.object(server, "get_config", return_value=cfg), \
+                 patch.object(server, "active_worker", None), \
+                 patch.dict(server.worker_status, running=False), \
+                 patch.object(server, "is_preview_running", return_value=False), \
+                 patch.object(server, "is_hero_preview_running", return_value=True), \
+                 patch.object(server, "OrchestratorWorker", DummyWorker):
+                # Starting a hero job while PNG preview is running must be allowed
+                run_res = asyncio.run(server.api_run(server.RunRequest(mode="extract_only", hero_ids=["hero1001"])))
+                self.assertEqual(run_res["status"], "started")
+                self.assertTrue(started.get("started"))
+
+            # Destructive temp cleanup must still be blocked while hero preview is running
+            with patch.object(server, "active_worker", None), \
+                 patch.dict(server.worker_status, running=False), \
+                 patch.object(server, "is_hero_preview_running", return_value=True):
+                with self.assertRaises(HTTPException) as err_clean:
+                    asyncio.run(server.api_clean_generated())
+                self.assertEqual(err_clean.exception.status_code, 409)
+
+                with self.assertRaises(HTTPException) as err_del:
+                    asyncio.run(server.api_delete_all_hero_preview_temp())
+                self.assertEqual(err_del.exception.status_code, 409)
+
+    def test_gif_only_auto_extracts_when_matched_missing_and_bundles_present(self):
+        import sys
+        import server.pyside_stubs as _stubs
+        sys.modules.setdefault("PySide6", type(sys)("PySide6"))
+        sys.modules.setdefault("PySide6.QtCore", type(sys)("PySide6.QtCore"))
+        sys.modules["PySide6.QtCore"].QObject = _stubs.QObject
+        sys.modules["PySide6.QtCore"].Signal = _stubs.Signal
+        sys.modules["PySide6.QtCore"].QThread = _stubs.QThread
+
+        from src.models import HeroBundleGroup
+        from src.services.logger_service import logger as app_logger
+        from src.services.orchestrator import OrchestratorWorker
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            ab_dir, out_dir = root / "ab", root / "output"
+            ab_dir.mkdir()
+            bundle = ab_dir / "roles_showroles_prefabs_hero11241_1.ab"
+            bundle.write_bytes(b"b" * 64_000)
+
+            cfg = _make_config(out_dir, ab_dir)
+            cfg.gif_engine = "spine_exporter"
+            cfg.spine_exporter_path = "spine-export-cli.cmd"
+            cfg.gif_postprocess_enabled = False
+            cfg.gif_spinepro_reencode_enabled = False
+
+            hero = HeroBundleGroup(
+                hero_id="hero11241", hero_number=11241, hero_type="Skin",
+                variant_ids=[], bundle_files=[bundle], file_count=1, total_size=bundle.stat().st_size, status="Ready",
+            )
+            worker = OrchestratorWorker(cfg, [hero], mode="gif_only")
+
+            def fake_extract(self, bundle_path, output_dir, timeout_sec, export_type=None, include_types=True):
+                tex_dir = Path(output_dir) / "Texture2D"
+                txt_dir = Path(output_dir) / "TextAsset"
+                tex_dir.mkdir(parents=True, exist_ok=True)
+                txt_dir.mkdir(parents=True, exist_ok=True)
+                Image.new("RGBA", (16, 16), "red").save(tex_dir / "hero11241.png")
+                (txt_dir / "hero11241.skel.asset").write_bytes(b"\x1c" + b"A" * 28 + b"\x063.8.75" + b"\x00" * 20)
+                (txt_dir / "hero11241.atlas.asset").write_text(
+                    "\nhero11241.png\nsize: 16,16\nformat: RGBA8888\nfilter: Linear,Linear\nrepeat: none\nbody\n  rotate: false\n  xy: 0, 0\n  size: 16, 16\n  orig: 16, 16\n  offset: 0, 0\n  index: -1\n",
+                    encoding="utf-8",
+                )
+                return True, "cmd", "Exported 3", ""
+
+            def fake_export_gif(self, hero_id, matched_dir, gif_output_dir, **kwargs):
+                gif_output_dir.mkdir(parents=True, exist_ok=True)
+                Image.new("RGBA", (16, 16), "red").save(gif_output_dir / "idle.gif")
+                return "success", 1, [], [], ["idle.gif"], "ok", "", 0
+
+            try:
+                with patch("src.services.orchestrator.AssetStudioService.validate", return_value=True), \
+                     patch("src.services.orchestrator.AssetStudioService.extract_bundle", new=fake_extract), \
+                     patch("src.services.orchestrator.SpineExporterService.validate", return_value=True), \
+                     patch("src.services.orchestrator.SpineExporterService.export_gif", new=fake_export_gif):
+                    worker._do_work()
+
+                self.assertEqual(worker.run_summary["gif_success_count"], 1)
+                self.assertEqual(worker.run_summary["gif_failed_count"], 0)
+            finally:
+                if app_logger.file_handler:
+                    app_logger.logger.removeHandler(app_logger.file_handler)
+                    app_logger.file_handler.close()
+                    app_logger.file_handler = None
 
 
 if __name__ == "__main__":

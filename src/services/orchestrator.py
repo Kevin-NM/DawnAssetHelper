@@ -142,8 +142,27 @@ class OrchestratorWorker(QThread):
             self.step_updated.emit(f"Processing ({i+1}/{total_heroes}): {hero.hero_id}")
             self.progress_updated.emit(i, total_heroes)
             
+            auto_extracted = False
             if self.mode in ["extract_only", "extract_and_unpack", "extract_unpack_and_open", "extract_and_gif", "full", "full_open"]:
                 result = self._process_hero(hero)
+            elif self.mode == "gif_only" and hero.bundle_files and not (self.run_context.heroes_root / hero.hero_id / "matched").exists() and not self._find_latest_matched_dir(output_root, hero.hero_id):
+                if self.asset_studio is None:
+                    self.asset_studio = AssetStudioService(self.config.assetstudio_path, self.config)
+                if self.asset_studio.validate():
+                    logger.info(f"[AutoExtract] No matched files found for {hero.hero_id}; extracting AssetBundles first...")
+                    result = self._process_hero(hero)
+                    auto_extracted = True
+                else:
+                    logger.error("AssetStudio path is invalid or does not exist.")
+                    result = HeroRunResult(
+                        hero_id=hero.hero_id,
+                        hero_number=hero.hero_number,
+                        hero_type=hero.hero_type,
+                        bundle_files=[f.name for f in hero.bundle_files],
+                        status="failed",
+                        errors=["AssetStudio path is invalid or does not exist."]
+                    )
+                    auto_extracted = True
             else:
                 result = HeroRunResult(
                     hero_id=hero.hero_id,
@@ -165,7 +184,7 @@ class OrchestratorWorker(QThread):
                         unpack_failed_count += 1
 
             if self.mode in ["gif_only", "extract_and_gif", "full", "full_open", "test_gif_preset", "test_gif_preset_open"]:
-                if self.mode in ["extract_and_gif", "full", "full_open"] and result.status != "success":
+                if (self.mode in ["extract_and_gif", "full", "full_open"] or auto_extracted) and result.status != "success":
                     logger.warning(f"Skipping GIF export for {hero.hero_id} because extract failed.")
                 else:
                     unpack_res = getattr(result, 'unpack_result', None)
