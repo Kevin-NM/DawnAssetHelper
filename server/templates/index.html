@@ -787,10 +787,10 @@
           <div class="flex gap-1">
             <button class="btn btn-ghost text-xs px-2 py-1" onclick="selectAll(true)" data-i18n="library.select_all">全選</button>
             <button class="btn btn-ghost text-xs px-2 py-1" onclick="selectAll(false)" data-i18n="library.clear">清除</button>
-            <button class="btn btn-ghost text-xs px-2 py-1" onclick="filterType('Original')" data-i18n="library.type.original">原創</button>
-            <button class="btn btn-ghost text-xs px-2 py-1" onclick="filterType('Collab')" data-i18n="library.type.collab">合作</button>
-            <button class="btn btn-ghost text-xs px-2 py-1" onclick="filterType('Skin')">Skin</button>
-            <button class="btn btn-ghost text-xs px-2 py-1" onclick="filterType(null)" data-i18n="library.filter.all">全部</button>
+            <button class="btn btn-ghost text-xs px-2 py-1" data-hero-filter="Original" onclick="filterType('Original')" data-i18n="library.type.original">原創</button>
+            <button class="btn btn-ghost text-xs px-2 py-1" data-hero-filter="Collab" onclick="filterType('Collab')" data-i18n="library.type.collab">合作</button>
+            <button class="btn btn-ghost text-xs px-2 py-1" data-hero-filter="Skin" onclick="filterType('Skin')">Skin</button>
+            <button class="btn btn-primary text-xs px-2 py-1" data-hero-filter="all" onclick="filterType(null)" data-i18n="library.filter.all">全部</button>
           </div>
         </div>
         <div class="px-4 py-2 border-b border-border">
@@ -2382,7 +2382,7 @@ function switchTab(name) {
         return;
       }
 
-      const typeLabel = {Original: t('library.type.original'), Collab: t('library.type.collab'), Skin: 'Skin', Activity: t('library.type.activity')};
+      const typeLabel = {Original: t('library.type.original'), Collab: t('library.type.collab'), Skin: 'Skin', Activity: t('library.type.activity'), Unknown: t('library.type.unknown')};
       list.innerHTML = filtered.map(h => `
         <label class="hero-card cursor-pointer">
           <input type="checkbox" class="hero-cb" value="${h.hero_id}">
@@ -2401,8 +2401,18 @@ function switchTab(name) {
       document.getElementById('hero-count').textContent = t('library.hero_count', selected, heroes.length);
     }
 
+    function updateHeroFilterButtons() {
+      const active = currentFilter || 'all';
+      document.querySelectorAll('[data-hero-filter]').forEach(btn => {
+        const isActive = btn.dataset.heroFilter === active;
+        btn.classList.toggle('btn-primary', isActive);
+        btn.classList.toggle('btn-ghost', !isActive);
+      });
+    }
+
     function filterType(type) {
       currentFilter = type;
+      updateHeroFilterButtons();
       renderHeroList();
     }
 

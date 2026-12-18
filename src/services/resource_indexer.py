@@ -36,7 +36,9 @@ def compute_sha256(file_path: Path) -> str:
 
 
 def classify_file(filename: str) -> str:
-    if re.match(r"^roles_showroles_spine_hero\d+", filename):
+    if re.match(r"^(?:earlyres_)?roles_showroles_spine_hero\d+", filename):
+        return "hero"
+    if re.match(r"^(?:earlyres_)?roles_showroles_prefabs_hero\d+_\d+\.ab$", filename):
         return "hero"
     if re.match(r"^roles_showroles_spine_activity_", filename):
         return "activity_spine"

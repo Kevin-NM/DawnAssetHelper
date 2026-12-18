@@ -360,20 +360,13 @@ async def api_delete_library_hero(hero_id: str):
 
 
 def _parse_number(hero_id: str) -> int | None:
-    import re
-    m = re.search(r'hero(\d+)', hero_id)
-    return int(m.group(1)) if m else None
+    from src.services.hero_scanner import parse_hero_number
+    return parse_hero_number(hero_id)
 
 
 def _classify_type(hero_id: str) -> str:
-    num = _parse_number(hero_id)
-    if num is None:
-        return "Unknown"
-    if num > 10000:
-        return "Skin"
-    if num > 1200:
-        return "Collab"
-    return "Original"
+    from src.services.hero_scanner import classify_hero_type
+    return classify_hero_type(hero_id)
 
 
 def _build_library_entry(hero_id: str, hero_dir: Path) -> dict | None:

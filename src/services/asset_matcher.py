@@ -86,7 +86,7 @@ def classify_candidate_file(hero_id: str, file_path: Path) -> str | None:
         return "atlas"
         
     # Skeleton check
-    if lower_name.startswith(hero_id.lower()) and lower_name.endswith((".skel", ".skel.bytes", ".skel.asset", ".json")):
+    if lower_name.startswith(hero_id.lower()) and lower_name.endswith((".skel", ".skel.bytes", ".skel.asset", ".skel.prefab", ".json")):
         return "skeleton"
     if "skeletondata" in lower_name:
         return "skeleton"
@@ -130,8 +130,9 @@ class AssetMatcher:
         # Copy variant subfolders (e.g. matched/hero1201_01/ with its own skel+atlas+png)
         self._copy_variant_subfolders(skeleton_cands, atlas_cands, texture_cands, skel_src)
         
-        # 2. Pick Atlas+Texture Pair
-        best_pair = self.pick_best_atlas_texture_pair(atlas_cands, texture_cands)
+        # 2. Pick Atlas+Texture Pair (prefer atlas matching the selected skeleton stem)
+        preferred_stem = self._logical_stem(skel_src.name) if skel_src else None
+        best_pair = self.pick_best_atlas_texture_pair(atlas_cands, texture_cands, preferred_stem=preferred_stem)
         
         atlas_dict = None
         tex_dict = None
@@ -177,7 +178,15 @@ class AssetMatcher:
         
         return skel_dict, atlas_dict, tex_dict
 
-    def pick_best_atlas_texture_pair(self, atlas_cands: list[Path], texture_cands: list[Path]) -> dict | None:
+    @staticmethod
+    def _logical_stem(filename: str) -> str:
+        lower = filename.lower()
+        for suffix in (".skel.bytes", ".skel.asset", ".skel.prefab", ".skel", ".atlas.txt", ".atlas.asset", ".atlas.prefab", ".atlas", ".json"):
+            if lower.endswith(suffix):
+                return filename[: -len(suffix)]
+        return Path(filename).stem
+
+    def pick_best_atlas_texture_pair(self, atlas_cands: list[Path], texture_cands: list[Path], preferred_stem: str | None = None) -> dict | None:
         if not atlas_cands: return None
         
         pairs = []
@@ -190,6 +199,8 @@ class AssetMatcher:
             total_pair_score = 0
             
             # Score atlas itself
+            if preferred_stem and self._logical_stem(atlas.name).lower() == preferred_stem.lower():
+                total_pair_score += 150
             if f"{self.hero_id.lower()}.atlas" in atlas.name.lower():
                 total_pair_score += 100
             
@@ -337,7 +348,7 @@ class AssetMatcher:
             
         def score(p: Path):
             name = p.name.lower()
-            if name.endswith((".skel.bytes", ".skel.asset")): return 6
+            if name.endswith((".skel.bytes", ".skel.asset", ".skel.prefab")): return 6
             if name.endswith(".skel"): return 5
             if f"{self.hero_id.lower()}.json" in name: return 3
             if "skeletondata" in name: return 2
@@ -407,31 +418,35 @@ class AssetMatcher:
 
         def _skel_sort_key(src: Path):
             n = src.name.lower()
-            if n.endswith((".skel.asset", ".skel.bytes")): return 0
+            if n.endswith((".skel.asset", ".skel.bytes", ".skel.prefab")): return 0
             if n.endswith(".skel"): return 1
             if "skeletondata" in n: return 2
             return 3
 
+        ignored_variant_tokens = {"atlas", "skeletondata", "material", "controller"}
+
         for src in sorted(skel_cands, key=_skel_sort_key):
             name_lower = src.name.lower()
-            if not (name_lower.endswith((".skel", ".skel.bytes", ".skel.asset")) or ("skeletondata" in name_lower and name_lower.endswith(".json"))):
+            if not (name_lower.endswith((".skel", ".skel.bytes", ".skel.asset", ".skel.prefab")) or ("skeletondata" in name_lower and name_lower.endswith(".json"))):
                 continue
-            m = re.search(rf'^{re.escape(self.hero_id)}_(\d+)', src.name)
+            m = re.search(rf'^{re.escape(self.hero_id)}_([a-zA-Z0-9]+)(?:\.|$)', src.name, re.IGNORECASE)
             if not m:
                 continue
             vid = m.group(1)
+            if vid.lower() in ignored_variant_tokens:
+                continue
             if vid in variant_map and "skel" in variant_map[vid]:
                 continue
             variant_map.setdefault(vid, {})["skel"] = src
 
         for src in atlas_cands:
-            m = re.search(rf'^{re.escape(self.hero_id)}_(\d+)\.atlas\.asset$', src.name, re.IGNORECASE)
-            if m:
+            m = re.search(rf'^{re.escape(self.hero_id)}_([a-zA-Z0-9]+)\.atlas(?:\.(?:asset|prefab|txt))?$', src.name, re.IGNORECASE)
+            if m and m.group(1).lower() not in ignored_variant_tokens:
                 variant_map.setdefault(m.group(1), {})["atlas"] = src
 
         for src in tex_cands:
-            m = re.search(rf'^{re.escape(self.hero_id)}_(\d+)\.png$', src.name, re.IGNORECASE)
-            if m:
+            m = re.search(rf'^{re.escape(self.hero_id)}_([a-zA-Z0-9]+)\.png$', src.name, re.IGNORECASE)
+            if m and m.group(1).lower() not in ignored_variant_tokens:
                 variant_map.setdefault(m.group(1), {})["tex"] = src
 
         for vid, files in sorted(variant_map.items()):

@@ -234,23 +234,15 @@ def detect_activities(
 
 
 def find_hero_ab_files(ab_folder: str, hero_ids: list[str]) -> dict[str, list[str]]:
-    folder = Path(ab_folder)
-    if not folder.exists():
+    from src.services.hero_scanner import HeroScanner
+
+    wanted = set(hero_ids)
+    if not wanted:
         return {}
 
-    hero_pattern = re.compile(r"^roles_showroles_spine_(hero\d+)(?:_(hero\d+[a-zA-Z]?))?_depend_\d+\.ab$")
-
     result: dict[str, list[str]] = {}
-    for file_path in sorted(folder.iterdir()):
-        if not file_path.is_file() or not file_path.name.endswith(".ab"):
-            continue
-        match = hero_pattern.match(file_path.name)
-        if not match:
-            continue
-        main_id = match.group(1)
-        if main_id in hero_ids:
-            if main_id not in result:
-                result[main_id] = []
-            result[main_id].append(file_path.name)
+    for group in HeroScanner(ab_folder).scan():
+        if group.hero_id in wanted:
+            result[group.hero_id] = [f.name for f in group.bundle_files]
 
     return result
