@@ -47,6 +47,20 @@ from src.services.resource_browser import (
     get_preview_temp_status,
     delete_preview_temp,
 )
+from src.services.hero_preview import (
+    preview_hero,
+    is_hero_preview_cached,
+    is_hero_preview_running,
+    is_hero_preview_busy,
+    get_cached_hero_ids,
+    resolve_hero_preview_image,
+    get_hero_preview_temp_status,
+    delete_hero_preview_temp,
+)
+
+
+def _any_preview_running() -> bool:
+    return is_preview_running() or is_hero_preview_running()
 
 app = FastAPI(title="DawnAssetHelper")
 
@@ -238,18 +252,115 @@ async def api_scan_heroes():
         raise HTTPException(400, "asset_bundle_folder not set or does not exist")
     scanner = HeroScanner(config.asset_bundle_folder)
     heroes = scanner.scan()
+    cached_ids = get_cached_hero_ids(config.output_root)
+    all_meta = _load_hero_metadata()
     return [
         {
             "hero_id": h.hero_id,
+            "hero_name": all_meta.get(h.hero_id, {}).get("hero_name", ""),
             "hero_number": h.hero_number,
             "hero_type": h.hero_type,
             "variant_ids": h.variant_ids,
             "file_count": h.file_count,
             "total_size": h.total_size,
             "status": h.status,
+            "is_cached": h.hero_id in cached_ids,
         }
         for h in heroes
     ]
+
+
+class HeroPreviewRequest(BaseModel):
+    force: bool = False
+
+
+@app.post("/api/heroes/{hero_id}/preview")
+async def api_hero_preview(hero_id: str, req: HeroPreviewRequest | None = None):
+    req = req or HeroPreviewRequest()
+    config = get_config()
+    folder = config.asset_bundle_folder
+    if not folder or not Path(folder).is_dir():
+        raise HTTPException(400, "asset_bundle_folder not set or does not exist")
+
+    try:
+        cached = (not req.force) and is_hero_preview_cached(folder, hero_id, config.output_root)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+    if not cached and (worker_status["running"] or (active_worker and active_worker.isRunning())):
+        raise HTTPException(409, "A job is already running; cached previews are still available")
+
+    try:
+        result = await asyncio.to_thread(
+            preview_hero,
+            folder,
+            hero_id,
+            config,
+            config.output_root,
+            force=req.force,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(500, str(exc)) from exc
+
+    meta = _load_hero_metadata().get(hero_id, {})
+    result["hero_name"] = meta.get("hero_name", "")
+    return result
+
+
+@app.get("/api/heroes/{hero_id}/preview-image")
+def api_hero_preview_image(hero_id: str, path: str):
+    config = get_config()
+    try:
+        image_path = resolve_hero_preview_image(config.output_root, hero_id, path)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return FileResponse(image_path, headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.get("/api/hero-preview/temp-status")
+async def api_hero_preview_temp_status():
+    config = get_config()
+    return await asyncio.to_thread(get_hero_preview_temp_status, config.output_root)
+
+
+@app.delete("/api/hero-preview/temp")
+async def api_delete_all_hero_preview_temp():
+    if worker_status["running"] or (active_worker and active_worker.isRunning()):
+        raise HTTPException(409, "Cannot clean preview temp while a job is running")
+    if _any_preview_running():
+        raise HTTPException(409, "Cannot clean preview temp while a preview extraction is running")
+    config = get_config()
+    try:
+        return delete_hero_preview_temp(config.output_root)
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(409, "Some preview temp files are in use and could not be deleted") from exc
+
+
+@app.delete("/api/hero-preview/temp/{hero_id}")
+async def api_delete_single_hero_preview_temp(hero_id: str):
+    if is_hero_preview_busy(hero_id):
+        raise HTTPException(409, "Preview extraction is currently running for this hero")
+    config = get_config()
+    try:
+        return delete_hero_preview_temp(config.output_root, hero_id)
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(409, "Preview temp files are in use and could not be deleted") from exc
 
 
 @app.get("/api/library")
@@ -550,7 +661,7 @@ async def api_run(req: RunRequest):
     global active_worker
     if active_worker and active_worker.isRunning():
         raise HTTPException(409, "A job is already running")
-    if is_preview_running():
+    if _any_preview_running():
         raise HTTPException(409, "A preview extraction is currently running")
 
     config = get_config()
@@ -755,7 +866,7 @@ async def api_clean_temp():
 async def api_clean_generated():
     if worker_status["running"] or (active_worker and active_worker.isRunning()):
         raise HTTPException(409, "Cannot clean output while a job is running")
-    if is_preview_running():
+    if _any_preview_running():
         raise HTTPException(409, "Cannot clean output while a preview extraction is running")
     config = get_config()
     try:
@@ -947,7 +1058,7 @@ async def api_activity_extract(activity_id: str, req: ActivityExtractRequest):
     global active_worker
     if active_worker and active_worker.isRunning():
         raise HTTPException(409, "A job is already running")
-    if is_preview_running():
+    if _any_preview_running():
         raise HTTPException(409, "A preview extraction is currently running")
 
     from src.services.activity_scanner import detect_activities, find_hero_ab_files
@@ -1233,7 +1344,7 @@ async def api_browser_export_gif(req: BrowserExportGifRequest):
     global active_worker, _log_connected
     if worker_status["running"] or (active_worker and active_worker.isRunning()):
         raise HTTPException(409, "A job is already running")
-    if is_preview_running():
+    if _any_preview_running():
         raise HTTPException(409, "A preview extraction is currently running")
 
     config = get_config()
@@ -1296,7 +1407,7 @@ async def api_browser_temp_status():
 async def api_delete_all_browser_temp():
     if worker_status["running"] or (active_worker and active_worker.isRunning()):
         raise HTTPException(409, "Cannot clean preview temp while a job is running")
-    if is_preview_running():
+    if _any_preview_running():
         raise HTTPException(409, "Cannot clean preview temp while a preview extraction is running")
     config = get_config()
     try:

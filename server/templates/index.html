@@ -828,6 +828,25 @@
           </div>
         </div>
 
+        <!-- Hero PNG Preview Panel (collapsible) -->
+        <div id="hero-preview-section" class="border-b border-border flex-shrink-0">
+          <div class="px-5 py-2 flex items-center justify-between gap-2 flex-wrap" style="background:var(--bg-raised)">
+            <div class="flex items-center gap-2">
+              <button id="btn-toggle-hero-preview" class="btn btn-ghost text-xs px-2 py-0.5" onclick="toggleHeroPreviewPanel()">
+                <span data-i18n="run.preview.title">英雄 PNG 預覽</span>
+                <span id="hero-preview-toggle-label" class="ml-1 text-[11px] opacity-75" data-i18n="run.preview.expand">展開</span>
+              </button>
+              <span id="hero-preview-temp-pill" class="text-[11px] px-2 py-0.5 rounded mono" style="background:var(--bg-surface);color:var(--text-dim)">預覽暫存：0 · 0.0 MB</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button class="btn btn-ghost text-[11px] px-2 py-0.5 text-[#e5484d]" onclick="deleteHeroPreviewTemp(null)" data-i18n="run.preview.clean_temp">清理預覽暫存</button>
+            </div>
+          </div>
+          <div id="hero-preview-body" class="hidden px-5 py-3 overflow-y-auto" style="max-height: 320px;">
+            <div id="hero-preview-content" class="text-xs text-[#636366] text-center py-4" data-i18n="run.preview.hint">點擊左側英雄列的「預覽」查看 PNG 貼圖</div>
+          </div>
+        </div>
+
         <!-- Log Panel -->
         <div class="flex-1 flex flex-col min-h-0">
           <div class="px-5 py-2 border-b border-border flex items-center justify-between">
@@ -1397,6 +1416,15 @@
         'browser.no_assets': '此 .ab 未解出圖片或 Spine 資源',
         'browser.incomplete_hint': '缺少檔案，無法單獨轉 GIF',
         'browser.mode_gif': '資源瀏覽 GIF',
+        'run.preview.btn': '預覽', 'run.preview.title': '英雄 PNG 預覽',
+        'run.preview.expand': '展開', 'run.preview.collapse': '收合',
+        'run.preview.hint': '點擊左側英雄列的「預覽」查看 PNG 貼圖',
+        'run.preview.loading': '⏳ 正在解包 {0} 的 PNG 貼圖至暫存...',
+        'run.preview.temp_status': '預覽暫存：{0} 英雄 · {1} MB',
+        'run.preview.clean_temp': '清理預覽暫存',
+        'run.preview.clean_temp_confirm': '確定要清理所有英雄預覽暫存？（output/temp/hero_preview/）',
+        'run.preview.delete_this_confirm': '確定要刪除此英雄的預覽暫存？',
+        'run.preview.no_images': '此英雄未解出 PNG 貼圖',
       },
       'zh-CN': {
         'tab.library': '图鉴', 'tab.run': '执行', 'tab.settings': '设置',
@@ -1501,6 +1529,15 @@
         'browser.no_assets': '此 .ab 未解出图片或 Spine 资源',
         'browser.incomplete_hint': '缺少文件，无法单独转 GIF',
         'browser.mode_gif': '资源浏览 GIF',
+        'run.preview.btn': '预览', 'run.preview.title': '英雄 PNG 预览',
+        'run.preview.expand': '展开', 'run.preview.collapse': '收起',
+        'run.preview.hint': '点击左侧英雄行的「预览」查看 PNG 贴图',
+        'run.preview.loading': '⏳ 正在解包 {0} 的 PNG 贴图至暂存...',
+        'run.preview.temp_status': '预览暂存：{0} 英雄 · {1} MB',
+        'run.preview.clean_temp': '清理预览暂存',
+        'run.preview.clean_temp_confirm': '确定要清理所有英雄预览暂存？（output/temp/hero_preview/）',
+        'run.preview.delete_this_confirm': '确定要删除此英雄的预览暂存？',
+        'run.preview.no_images': '此英雄未解出 PNG 贴图',
       },
       'en': {
         'tab.library': 'Library', 'tab.run': 'Run', 'tab.settings': 'Settings',
@@ -1605,6 +1642,15 @@
         'browser.no_assets': 'No images or Spine assets found in this .ab bundle',
         'browser.incomplete_hint': 'Missing files; cannot export GIF alone',
         'browser.mode_gif': 'Browser GIF',
+        'run.preview.btn': 'Preview', 'run.preview.title': 'Hero PNG Preview',
+        'run.preview.expand': 'Expand', 'run.preview.collapse': 'Collapse',
+        'run.preview.hint': 'Click "Preview" on any hero row to inspect its PNG textures',
+        'run.preview.loading': '⏳ Extracting PNG textures for {0} to preview temp...',
+        'run.preview.temp_status': 'Preview temp: {0} heroes · {1} MB',
+        'run.preview.clean_temp': 'Clean Preview Temp',
+        'run.preview.clean_temp_confirm': 'Delete all hero preview temp files? (output/temp/hero_preview/)',
+        'run.preview.delete_this_confirm': 'Delete preview temp for this hero?',
+        'run.preview.no_images': 'No PNG textures found for this hero',
       },
       'ja': {
         'tab.library': '図鑑', 'tab.run': '実行', 'tab.settings': '設定',
@@ -1709,6 +1755,15 @@
         'browser.no_assets': 'この .ab には画像または Spine が見つかりませんでした',
         'browser.incomplete_hint': 'ファイル不足のため単独で GIF 出力できません',
         'browser.mode_gif': 'リソース閲覧 GIF',
+        'run.preview.btn': 'プレビュー', 'run.preview.title': 'ヒーロー PNG プレビュー',
+        'run.preview.expand': '展開', 'run.preview.collapse': '閉じる',
+        'run.preview.hint': '左のヒーロー行の「プレビュー」をクリックして PNG を確認',
+        'run.preview.loading': '⏳ {0} の PNG テクスチャを一時フォルダへ展開中...',
+        'run.preview.temp_status': 'プレビュー一時: {0} 体 · {1} MB',
+        'run.preview.clean_temp': 'プレビュー一時を削除',
+        'run.preview.clean_temp_confirm': 'すべてのヒーロープレビュー一時ファイルを削除しますか？（output/temp/hero_preview/）',
+        'run.preview.delete_this_confirm': 'このヒーローの一時プレビューを削除しますか？',
+        'run.preview.no_images': 'このヒーローの PNG 画像が見つかりませんでした',
       },
       'ko': {
         'tab.library': '도감', 'tab.run': '실행', 'tab.settings': '설정',
@@ -1813,6 +1868,15 @@
         'browser.no_assets': '이 .ab에서 이미지나 Spine을 찾지 못했습니다',
         'browser.incomplete_hint': '파일 부족으로 단독 GIF 변환 불가',
         'browser.mode_gif': '리소스 탐색 GIF',
+        'run.preview.btn': '미리보기', 'run.preview.title': '영웅 PNG 미리보기',
+        'run.preview.expand': '펼치기', 'run.preview.collapse': '접기',
+        'run.preview.hint': '왼쪽 영웅 항목의 「미리보기」를 클릭하여 PNG 텍스처 확인',
+        'run.preview.loading': '⏳ {0}의 PNG 텍스처를 임시 폴더로 추출 중...',
+        'run.preview.temp_status': '미리보기 임시: {0}명 · {1} MB',
+        'run.preview.clean_temp': '미리보기 임시 삭제',
+        'run.preview.clean_temp_confirm': '모든 영웅 미리보기 임시 파일을 삭제할까요? (output/temp/hero_preview/)',
+        'run.preview.delete_this_confirm': '이 영웅의 미리보기 임시를 삭제할까요?',
+        'run.preview.no_images': '이 영웅에서 PNG 이미지를 찾지 못했습니다',
       },
       'ru': {
         'tab.library': 'Библиотека', 'tab.run': 'Запуск', 'tab.settings': 'Настройки',
@@ -1917,6 +1981,15 @@
         'browser.no_assets': 'В этом .ab не найдено изображений или Spine',
         'browser.incomplete_hint': 'Недостаточно файлов для экспорта GIF',
         'browser.mode_gif': 'Обзор GIF',
+        'run.preview.btn': 'Превью', 'run.preview.title': 'PNG превью героя',
+        'run.preview.expand': 'Развернуть', 'run.preview.collapse': 'Свернуть',
+        'run.preview.hint': 'Нажмите «Превью» у героя слева, чтобы посмотреть PNG текстуры',
+        'run.preview.loading': '⏳ Извлечение PNG текстур для {0} во временную папку...',
+        'run.preview.temp_status': 'Временные: {0} героев · {1} МБ',
+        'run.preview.clean_temp': 'Очистить временные',
+        'run.preview.clean_temp_confirm': 'Удалить все временные превью героев? (output/temp/hero_preview/)',
+        'run.preview.delete_this_confirm': 'Удалить временное превью этого героя?',
+        'run.preview.no_images': 'PNG текстуры для этого героя не найдены',
       },
     };
 
@@ -1955,6 +2028,7 @@
       if (typeof renderActivities === 'function' && activitiesData.length) renderActivities();
       if (typeof checkIndexStatus === 'function') checkIndexStatus();
       if (typeof renderBrowserCurrentState === 'function') renderBrowserCurrentState();
+      if (typeof renderHeroPreviewCurrentState === 'function') renderHeroPreviewCurrentState();
       Object.keys(activityHeroesCache).forEach(aid => {
         if (typeof autoExtractActivityHeroes === 'function') {
           const d = activityHeroesCache[aid];
@@ -2004,6 +2078,7 @@ function switchTab(name) {
       document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('hidden', c.id !== `tab-${name}`));
       if (name === 'library') loadLibrary();
+      if (name === 'run') { loadHeroPreviewTempStatus(); }
       if (name === 'settings') loadConfig();
       if (name === 'activities') { loadActivities(); }
       if (name === 'browser') { loadBrowserFiles(); loadBrowserTempStatus(); }
@@ -2363,17 +2438,45 @@ function switchTab(name) {
     }
 
     // Hero scanning
+    const heroPreviewState = {
+      open: false,
+      selectedHeroId: null,
+      loading: false,
+      data: null,
+      tempStatus: null,
+      zoom: 'md',
+    };
+    let heroPreviewReqId = 0;
+
+    function escapeHeroHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatHeroBytes(bytes) {
+      const b = Number(bytes) || 0;
+      if (b >= 1048576) return `${(b / 1048576).toFixed(2)} MB`;
+      if (b >= 1024) return `${(b / 1024).toFixed(1)} KB`;
+      return `${b} B`;
+    }
+
     async function scanHeroes() {
       try {
         heroes = await api('/api/heroes');
         renderHeroList();
+        loadHeroPreviewTempStatus();
       } catch (e) {
-        document.getElementById('hero-list').innerHTML = `<div class="text-red-400 text-sm text-center py-12">${e.message}</div>`;
+        document.getElementById('hero-list').innerHTML = `<div class="text-red-400 text-sm text-center py-12">${escapeHeroHtml(e.message)}</div>`;
       }
     }
 
     function renderHeroList() {
       const list = document.getElementById('hero-list');
+      const checkedIds = new Set([...document.querySelectorAll('.hero-cb:checked')].map(cb => cb.value));
       const filtered = currentFilter ? heroes.filter(h => h.hero_type === currentFilter) : heroes;
 
       if (!heroes.length) {
@@ -2383,19 +2486,31 @@ function switchTab(name) {
       }
 
       const typeLabel = {Original: t('library.type.original'), Collab: t('library.type.collab'), Skin: 'Skin', Activity: t('library.type.activity'), Unknown: t('library.type.unknown')};
-      list.innerHTML = filtered.map(h => `
-        <label class="hero-card cursor-pointer">
-          <input type="checkbox" class="hero-cb" value="${h.hero_id}">
+      list.innerHTML = filtered.map(h => {
+        const isActive = heroPreviewState.selectedHeroId === h.hero_id;
+        const checkedAttr = checkedIds.has(h.hero_id) ? 'checked' : '';
+        const nameTag = h.hero_name ? `<span class="text-xs text-[#8e8e93] truncate">${escapeHeroHtml(h.hero_name)}</span>` : '';
+        const cachedBadge = h.is_cached ? `<span class="badge badge-ready text-[10px] py-0 px-1.5">${escapeHeroHtml(t('browser.cached'))}</span>` : '';
+        return `
+        <label class="hero-card cursor-pointer ${isActive ? 'bg-accent-muted' : ''}">
+          <input type="checkbox" class="hero-cb" value="${escapeHeroHtml(h.hero_id)}" ${checkedAttr}>
           <div class="flex-1 min-w-0">
-            <div class="text-sm mono font-medium">${h.hero_id}</div>
-            <div class="flex items-center gap-2 mt-0.5">
-              <span class="badge badge-type">${typeLabel[h.hero_type] || h.hero_type}</span>
-              <span class="text-[11px] text-[#636366]">${h.file_count} ${t('library.files')}</span>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-sm mono font-medium">${escapeHeroHtml(h.hero_id)}</span>
+              ${nameTag}
+            </div>
+            <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+              <span class="badge badge-type">${escapeHeroHtml(typeLabel[h.hero_type] || h.hero_type)}</span>
+              ${cachedBadge}
+              <span class="text-[11px] text-[#636366]">${h.file_count} ${escapeHeroHtml(t('library.files'))}</span>
             </div>
           </div>
-          <span class="badge ${h.status === 'Ready' ? 'badge-ready' : 'badge-partial'}">${h.status === 'Ready' ? t('library.ready') : t('library.incomplete')}</span>
-        </label>
-      `).join('');
+          <div class="flex items-center gap-1.5 flex-shrink-0">
+            <button type="button" class="btn btn-ghost text-[11px] px-2 py-0.5" onclick="event.preventDefault();event.stopPropagation();previewHero('${escapeHeroHtml(h.hero_id)}')">${escapeHeroHtml(t('run.preview.btn'))}</button>
+            <span class="badge ${h.status === 'Ready' ? 'badge-ready' : 'badge-partial'}">${escapeHeroHtml(h.status === 'Ready' ? t('library.ready') : t('library.incomplete'))}</span>
+          </div>
+        </label>`;
+      }).join('');
 
       const selected = filtered.length;
       document.getElementById('hero-count').textContent = t('library.hero_count', selected, heroes.length);
@@ -2422,6 +2537,157 @@ function switchTab(name) {
 
     function getSelectedHeroes() {
       return [...document.querySelectorAll('.hero-cb:checked')].map(cb => cb.value);
+    }
+
+    function toggleHeroPreviewPanel(forceOpen) {
+      const body = document.getElementById('hero-preview-body');
+      const label = document.getElementById('hero-preview-toggle-label');
+      heroPreviewState.open = typeof forceOpen === 'boolean' ? forceOpen : !heroPreviewState.open;
+      if (body) body.classList.toggle('hidden', !heroPreviewState.open);
+      if (label) label.textContent = heroPreviewState.open ? t('run.preview.collapse') : t('run.preview.expand');
+    }
+
+    function setHeroPreviewZoom(size) {
+      heroPreviewState.zoom = size;
+      renderHeroPreview();
+    }
+
+    function renderHeroPreviewTempStatus() {
+      const pill = document.getElementById('hero-preview-temp-pill');
+      const s = heroPreviewState.tempStatus;
+      if (!pill || !s) return;
+      const mb = ((s.total_size || 0) / 1048576).toFixed(1);
+      pill.textContent = t('run.preview.temp_status', s.cache_count || 0, mb);
+    }
+
+    async function loadHeroPreviewTempStatus() {
+      try {
+        heroPreviewState.tempStatus = await api('/api/hero-preview/temp-status');
+        renderHeroPreviewTempStatus();
+      } catch {}
+    }
+
+    function renderHeroPreview() {
+      const content = document.getElementById('hero-preview-content');
+      const d = heroPreviewState.data;
+      if (!content) return;
+      if (!d) {
+        content.innerHTML = `<div class="text-xs text-[#636366] text-center py-4">${escapeHeroHtml(t('run.preview.hint'))}</div>`;
+        return;
+      }
+
+      const zoomClass = heroPreviewState.zoom === 'lg' ? 'h-48' : heroPreviewState.zoom === 'sm' ? 'h-20' : 'h-32';
+      const gridClass = heroPreviewState.zoom === 'lg'
+        ? 'grid-cols-2 md:grid-cols-3'
+        : heroPreviewState.zoom === 'sm'
+          ? 'grid-cols-4 sm:grid-cols-6'
+          : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4';
+      const titleName = d.hero_name ? ` · ${escapeHeroHtml(d.hero_name)}` : '';
+      const bundleCount = (d.bundle_files || []).length;
+
+      let html = `
+        <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-sm font-semibold mono">${escapeHeroHtml(d.hero_id)}${titleName}</span>
+            <span class="badge ${d.from_cache ? 'badge-ready' : 'badge-type'} text-[10px]">${escapeHeroHtml(d.from_cache ? t('browser.from_cache') : t('browser.fresh_extract'))}</span>
+            <span class="text-[11px] text-[#636366] mono">${bundleCount} AB · ${d.image_count || 0} PNG · ${formatHeroBytes(d.temp_size)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" class="btn ${heroPreviewState.zoom === 'sm' ? 'btn-primary' : 'btn-ghost'} text-[10px] px-2 py-0.5" onclick="setHeroPreviewZoom('sm')">S</button>
+            <button type="button" class="btn ${heroPreviewState.zoom === 'md' ? 'btn-primary' : 'btn-ghost'} text-[10px] px-2 py-0.5" onclick="setHeroPreviewZoom('md')">M</button>
+            <button type="button" class="btn ${heroPreviewState.zoom === 'lg' ? 'btn-primary' : 'btn-ghost'} text-[10px] px-2 py-0.5" onclick="setHeroPreviewZoom('lg')">L</button>
+            <button type="button" class="btn btn-secondary text-[11px] px-2 py-0.5" onclick="previewHero('${escapeHeroHtml(d.hero_id)}', true)">${escapeHeroHtml(t('browser.repreview'))}</button>
+            <button type="button" class="btn btn-danger text-[11px] px-2 py-0.5" onclick="deleteHeroPreviewTemp('${escapeHeroHtml(d.hero_id)}')">${escapeHeroHtml(t('browser.delete_this_temp'))}</button>
+          </div>
+        </div>`;
+
+      const images = d.images || [];
+      if (images.length) {
+        html += `<div class="grid ${gridClass} gap-2">`;
+        images.forEach(img => {
+          html += `
+            <a href="${escapeHeroHtml(img.url)}" target="_blank" rel="noopener" class="card p-1.5 text-center block" style="background:var(--bg-overlay)" title="${escapeHeroHtml(img.rel_path || img.name)}">
+              <img src="${escapeHeroHtml(img.url)}" loading="lazy" class="w-full ${zoomClass} object-contain rounded" alt="${escapeHeroHtml(img.name)}">
+              <div class="text-[10px] mono text-[#8e8e93] truncate mt-1">${escapeHeroHtml(img.name)}</div>
+              <div class="text-[9px] text-[#636366] mono">${formatHeroBytes(img.size)}</div>
+            </a>`;
+        });
+        html += `</div>`;
+      } else {
+        html += `<div class="text-xs text-[#636366] text-center py-4">${escapeHeroHtml(t('run.preview.no_images'))}</div>`;
+      }
+      content.innerHTML = html;
+    }
+
+    function renderHeroPreviewCurrentState() {
+      const label = document.getElementById('hero-preview-toggle-label');
+      if (label) label.textContent = heroPreviewState.open ? t('run.preview.collapse') : t('run.preview.expand');
+      if (heroPreviewState.tempStatus) renderHeroPreviewTempStatus();
+      if (heroPreviewState.data) renderHeroPreview();
+      if (heroes.length) renderHeroList();
+    }
+
+    async function previewHero(heroId, force = false) {
+      if (heroPreviewState.loading && heroPreviewState.selectedHeroId === heroId && !force) return;
+      const reqId = ++heroPreviewReqId;
+      heroPreviewState.selectedHeroId = heroId;
+      heroPreviewState.loading = true;
+      toggleHeroPreviewPanel(true);
+      renderHeroList();
+
+      const content = document.getElementById('hero-preview-content');
+      if (content) {
+        content.innerHTML = `<div class="text-xs text-[#f5a623] text-center py-6">${escapeHeroHtml(t('run.preview.loading', heroId))}</div>`;
+      }
+
+      try {
+        const data = await api(`/api/heroes/${encodeURIComponent(heroId)}/preview`, 'POST', { force: !!force });
+        if (reqId !== heroPreviewReqId) return;
+        heroPreviewState.data = data;
+        const target = heroes.find(h => h.hero_id === heroId);
+        if (target) target.is_cached = true;
+        renderHeroList();
+        renderHeroPreview();
+        await loadHeroPreviewTempStatus();
+      } catch (e) {
+        if (reqId !== heroPreviewReqId) return;
+        heroPreviewState.data = null;
+        if (content) {
+          content.innerHTML = `<div class="text-xs text-red-400 text-center py-4">${escapeHeroHtml(e.message)}</div>`;
+        }
+      } finally {
+        if (reqId === heroPreviewReqId) {
+          heroPreviewState.loading = false;
+        }
+      }
+    }
+
+    async function deleteHeroPreviewTemp(heroId) {
+      const msg = heroId ? t('run.preview.delete_this_confirm') : t('run.preview.clean_temp_confirm');
+      if (!confirm(msg)) return;
+      try {
+        const url = heroId
+          ? `/api/hero-preview/temp/${encodeURIComponent(heroId)}`
+          : '/api/hero-preview/temp';
+        await api(url, 'DELETE');
+        if (heroId) {
+          const target = heroes.find(h => h.hero_id === heroId);
+          if (target) target.is_cached = false;
+        } else {
+          heroes.forEach(h => { h.is_cached = false; });
+        }
+        if (!heroId || (heroPreviewState.data && heroPreviewState.data.hero_id === heroId)) {
+          heroPreviewReqId++;
+          heroPreviewState.loading = false;
+          heroPreviewState.data = null;
+          if (!heroId) heroPreviewState.selectedHeroId = null;
+          renderHeroPreview();
+        }
+        renderHeroList();
+        await loadHeroPreviewTempStatus();
+      } catch (e) {
+        alert(e.message);
+      }
     }
 
     // Run
